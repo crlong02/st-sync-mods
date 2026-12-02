@@ -39,6 +39,7 @@ Detail pages: [wiring reference](wiring.md) · [firmware](firmware.md) · [enclo
 | [Flex input board](../../hardware/flex-input-pcb) + 1 kΩ and 4.7 kΩ resistors + 1N4729A (3.6 V) zener | Order the board for a few dollars, or build the same circuit on perfboard |
 | Dual-wall (adhesive) heat shrink | 3/16" or 1/4" for three-way splices, 1/8" for straight splices |
 | Tesa cloth tape, small zip ties, Dupont jumper wires | |
+| *Optional:* 3-pin sealed connector pair | Deutsch DT 3-pin or an auto-parts-store weatherproof 3-wire pigtail set; see [3.6](#36-connect-the-sensor) |
 | M3 heat-set inserts + M3 × 6–8 mm screws | For the printed enclosure |
 
 ### Tools
@@ -174,18 +175,34 @@ The cabin fuse panel is under the dash, left of the steering column (panel cover
 4. Truck on: the tap's lead should read 12 V. Truck off: 0 V.
 
 ### 3.3 Make the 12 V splice
-Tap lead + X1 +12 V + sensor Vcc in one three-way splice. Solder, then 3/16" or 1/4" dual-wall heat shrink.
+Tap lead + X1 +12 V + sensor Vcc (or the 12 V wire of the sensor plug, if you use the optional plug in 3.6) in one three-way splice. Solder, then 3/16" or 1/4" dual-wall heat shrink.
 
 ### 3.4 Make the ground splice
-OBD pin 4 + OBD pin 5 + X1 GND + sensor GND (middle pin). Solder, heat shrink. This is the only ground: no chassis ring terminal needed.
+OBD pin 4 + OBD pin 5 + X1 GND + sensor GND (middle pin), or the ground wire of the optional sensor plug. Solder, heat shrink. This is the only ground: no chassis ring terminal needed.
 
 ### 3.5 Splice CAN High and CAN Low
 1. OBD pin 6 → X1 CAN1H. 1/8" heat shrink.
 2. OBD pin 14 → X1 CAN1L. 1/8" heat shrink.
 3. **Twist CAN High and Low together** for the whole run (about one twist per inch) and keep the CAN branch short, about a foot.
 
-### 3.6 Connect the flex signal
-Sensor Vout → the flex circuit's sensor input lead. Put a disconnect at the box (ours is an insulated spade connector; a Dupont plug works too) so the box can come out without cutting wires.
+### 3.6 Connect the sensor
+Sensor Vout goes to the flex circuit's sensor input lead. Pick one of these:
+
+**Option A: separate connections (what the steps above assume).** Sensor Vcc and ground go straight into the 12 V and ground splices. Put a disconnect on the signal wire at the box (an insulated spade connector, or a Dupont plug) so the box can come out without cutting wires.
+
+**Option B (optional): one 3-pin plug.** All three sensor wires go through one keyed, sealed plug, so the sensor can only plug in one way and you never sort wire colours again. Use any 3-way sealed connector you like:
+- **Deutsch DT 3-pin** (DT04-3P / DT06-3S). Pre-wired pigtail pairs with the contacts already crimped are sold online, so no Deutsch crimper is needed.
+- **A 3-wire weatherproof pigtail set from an auto parts store** (the Weather Pack style ones on the electrical aisle). Readily available and fine for this.
+
+| Plug pin | Function | Sensor side | Box side |
+|---|---|---|---|
+| 1 | +12 V (switched) | Sensor Vcc | 12 V splice |
+| 2 | Ground | Sensor middle pin | Ground splice |
+| 3 | Signal | Sensor Vout | Flex circuit sensor input lead |
+
+- Put the **female (socket) half on the box side**, since it carries 12 V; no bare pins are live when it's unplugged. The male half goes on the sensor pigtail.
+- Pigtail kits often use thicker wire (16 AWG) than the sensor and box leads. Solder those joints and cover them with heat shrink rather than relying on crimp butt connectors sized for the thick wire.
+- Before plugging in the sensor, meter the box-side socket: pin 1 to pin 2 reads 12 V with the truck on and 0 V off; pin 3 to pin 2 reads about 3.3 V.
 
 ### 3.7 Tape off everything else
 Fold back and tape every unused OBD pigtail wire individually, **including pin 16**, so nothing can short. Ours had 11 unused wires besides pin 16.
