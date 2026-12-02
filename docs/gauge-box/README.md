@@ -8,6 +8,8 @@ Firmware and board are open source under GPL-3.0: build your own, change it, or 
 
 ![The gauge box: ESP32-CAN-X2 with the flex input perfboard, and an earlier version of the printed enclosure](../images/gauge-box-build.jpg)
 
+> **Firmware temporarily unpublished.** We're fixing a Wi-Fi issue where SYNC drops off the box after start-up. Everything else on this page is ready, so you can build the hardware now and flash the firmware when it's back.
+
 > **Status: beta.** Built and running on one 2021 Explorer ST. Expect rough edges and please report what you find.
 
 **On this page:** [Safety](#safety-first) · [Parts](#what-you-need) · [Part 1: bench build](#part-1-bench-build) · [Part 2: flex sensor](#part-2-install-the-flex-fuel-sensor) · [Part 3: cabin wiring](#part-3-cabin-wiring) · [Part 4: checks and power-up](#part-4-checks-before-and-after-power-up) · [Part 5: SYNC](#part-5-close-up-and-connect-sync) · [Troubleshooting](#troubleshooting)
@@ -89,7 +91,7 @@ Then solder the leads to the header pins (low on the pins, so the enclosure stil
 - The sensor lead should leave the box through the X1 opening with the pigtail, with a little slack inside.
 
 ### 1.3 Flash the firmware
-Follow [firmware](firmware.md). In short: Arduino IDE, ESP32 board package, board **AutosportLabs ESP32-CAN-X2**, *USB CDC On Boot: Enabled*, copy `secrets.example.h` to `secrets.h` and **set your own Wi-Fi password**, then upload.
+*(Firmware temporarily unpublished; see the note at the top.)* Follow [firmware](firmware.md). In short: Arduino IDE, ESP32 board package, board **AutosportLabs ESP32-CAN-X2**, *USB CDC On Boot: Enabled*, copy `secrets.example.h` to `secrets.h` and **set your own Wi-Fi password**, then upload.
 
 ### 1.4 Bench self-test
 1. Jumper the sensor input lead to **SV1-8 (GPIO21)**. The firmware puts a 100 Hz test signal there.
