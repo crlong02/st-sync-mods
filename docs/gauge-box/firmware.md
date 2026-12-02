@@ -6,13 +6,14 @@
 
 Open source under [GPL-3.0](../../firmware/gauge-box/LICENSE). Source: [firmware/gauge-box](../../firmware/gauge-box).
 
-## Download
-Get the latest `gauge-box` release from [Releases](https://github.com/crlong02/st-sync-mods/releases?q=gauge-box-v). It contains the firmware binary for the ESP32-CAN-X2.
+## Build and flash
+The firmware is built from source so your Wi-Fi password is your own (it's compiled in, so there's no shared prebuilt binary).
 
-## Flashing
-_To be written: browser flasher or esptool steps._
-
-Until then: connect the board by USB-C, hold BOOT, tap RESET, release BOOT, then flash the binary at the address given in the release notes with [esptool](https://docs.espressif.com/projects/esptool/).
+1. Install the [Arduino IDE](https://www.arduino.cc/en/software) and the ESP32 board package.
+2. Board: **AutosportLabs ESP32-CAN-X2**, with *USB CDC On Boot: Enabled*.
+3. Get the source from the latest `gauge-box` [release](https://github.com/crlong02/st-sync-mods/releases?q=gauge-box-v) or from [firmware/gauge-box](../../firmware/gauge-box).
+4. In `st_gauge/`, copy `secrets.example.h` to `secrets.h` and set your own Wi-Fi password (8+ characters).
+5. Open `st_gauge/st_gauge.ino`, connect the board by USB-C and click Upload. If the port doesn't show up, hold BOOT, tap RESET, release BOOT and try again.
 
 ## After flashing
 1. The box starts its own Wi-Fi network. Join it from your phone and open the status page.
