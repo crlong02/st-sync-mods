@@ -1,0 +1,10 @@
+# Built stick zips go in GitHub Releases, not the repo
+*.zip
+# Logs and dumps from the truck can contain the VIN and keys
+*.log
+sync3-full-dump/
+mod-backup/
+# OS clutter
+.DS_Store
+Thumbs.db
+desktop.ini
