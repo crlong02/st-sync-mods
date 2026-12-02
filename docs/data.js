@@ -80,7 +80,7 @@ window.SITE = {
       needsBox: "required",
       boxNote: "All readings come from the ST Gauge Box over Wi-Fi. Without the box the status-bar readout stays hidden and Gauge Dash shows \"Waiting for data\".",
       notes: [],
-      images: [{ src: "images/gauge-dash.jpg", caption: "Gauge Dash: round dials with warning zones (shown waiting for data)" }, { src: "images/gauges-picker.jpg", caption: "Pick up to 3 readings for the status bar" }, { src: "images/gauges-dash-setup.jpg", caption: "Choose and order the Gauge Dash dials" }, { src: "images/gauges-warnings.jpg", caption: "Warning levels and session peaks" }],
+      images: [{ src: "images/gauges-android-auto.jpg", caption: "Status-bar gauges stay up with Android Auto (map and music blurred)" }, { src: "images/gauge-dash.jpg", caption: "Gauge Dash: round dials with warning zones (shown waiting for data)" }, { src: "images/gauges-picker.jpg", caption: "Pick up to 3 readings for the status bar" }, { src: "images/gauges-dash-setup.jpg", caption: "Choose and order the Gauge Dash dials" }, { src: "images/gauges-warnings.jpg", caption: "Warning levels and session peaks" }],
       tagPrefix: "gauges-v",
       asset: "\\.zip$"
     },
