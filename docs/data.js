@@ -24,7 +24,7 @@ window.SITE = {
 
   // ---- Fill these in -------------------------------------------------------
   github: { owner: "crlong02", repo: "st-sync-mods" },
-  kofi: "https://ko-fi.com/YOUR-KOFI-NAME",
+  kofi: "https://ko-fi.com/J3J7K5HF",
   // -------------------------------------------------------------------------
 
   compat: [

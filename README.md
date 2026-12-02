@@ -32,7 +32,7 @@ Each installer checks every file it touches against known hashes, keeps a factor
 ## Support
 Report problems in [Issues](https://github.com/crlong02/st-sync-mods/issues) and attach the install log the stick saves.
 
-Everything is free. If it saved you time, you can [tip on Ko-fi](https://ko-fi.com/YOUR-KOFI-NAME).
+Everything is free. If it saved you time, you can [tip on Ko-fi](https://ko-fi.com/J3J7K5HF).
 
 ## For mod developers
 Want your own mod to show up in Mod Manager with an on/off switch? See [docs/mod-manager-toggle.md](docs/mod-manager-toggle.md).
