@@ -80,7 +80,7 @@ window.SITE = {
       needsBox: "required",
       boxNote: "All readings come from the ST Gauge Box over Wi-Fi. Without the box the status-bar readout stays hidden and Gauge Dash shows \"Waiting for data\".",
       notes: [],
-      images: [],
+      images: [{ src: "images/gauge-dash.jpg", caption: "Gauge Dash: round dials with warning zones (shown waiting for data)" }, { src: "images/gauges-picker.jpg", caption: "Pick up to 3 readings for the status bar" }, { src: "images/gauges-dash-setup.jpg", caption: "Choose and order the Gauge Dash dials" }, { src: "images/gauges-warnings.jpg", caption: "Warning levels and session peaks" }],
       tagPrefix: "gauges-v",
       asset: "\\.zip$"
     },
@@ -104,7 +104,7 @@ window.SITE = {
       ],
       requires: ["custom-settings"],
       notes: [],
-      images: [],
+      images: [{ src: "images/statusbar-icons-page.jpg", caption: "The Status Bar page: a switch for each icon" }],
       tagPrefix: "statusbar-icons-v",
       asset: "\\.zip$"
     },
@@ -127,7 +127,7 @@ window.SITE = {
       ],
       requires: ["custom-settings"],
       notes: ["Install Mod Manager before the Mods button, so the button gets its on/off switch."],
-      images: [{ src: "images/mod-manager.jpg", caption: "Mod Manager: every mod's status, with on/off switches" }],
+      images: [{ src: "images/mod-manager-list.jpg", caption: "Every mod's status, with on/off switches" }, { src: "images/mod-manager-system.jpg", caption: "SYNC version, memory and free space" }],
       tagPrefix: "mod-manager-v",
       asset: "\\.zip$"
     },
@@ -150,7 +150,7 @@ window.SITE = {
       needsBox: "partial",
       boxNote: "The short press works on its own. The long press opens Gauge Dash, which needs the Gauges mod and the ST Gauge Box to show any readings.",
       notes: [],
-      images: [],
+      images: [{ src: "images/custom-settings-grid.jpg", caption: "The Mods button (bottom bar, highlighted) opens Custom Settings" }],
       tagPrefix: "menubar-mods-v",
       asset: "\\.zip$"
     },
@@ -172,7 +172,7 @@ window.SITE = {
       ],
       requires: [],
       notes: [],
-      images: [],
+      images: [{ src: "images/custom-settings-tile.jpg", caption: "The Custom Settings tile in Settings, Connectivity" }, { src: "images/custom-settings-grid.jpg", caption: "Custom Settings with the mod pages" }],
       tagPrefix: "custom-settings-v",
       asset: "\\.zip$"
     },
