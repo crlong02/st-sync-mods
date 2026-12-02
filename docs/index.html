@@ -191,7 +191,7 @@
 
 <footer>
   <div class="wrap">
-    <div>Made by <span id="author"></span> for the Explorer ST community. Free to use. Not affiliated with or endorsed by Ford Motor Company.</div>
+    <div>Made by <span id="author"></span> for the Explorer ST community. Free to use. Not affiliated with or endorsed by Ford Motor Company.<br>Built on the <a href="https://www.fmods.net/" target="_blank" rel="noopener">FMods</a> jailbreak and Daemon. Thanks to the FMods team; not affiliated with FMods.</div>
     <div>Mods change your vehicle's software. Install at your own risk.</div>
   </div>
 </footer>
@@ -446,7 +446,7 @@
     return `<div class="wrap" style="padding:40px 22px 60px;max-width:860px">
       <div class="crumbs" style="padding:0"><a href="#/">All mods</a> / How to install</div>
       <h1 style="font-size:44px;margin:12px 0 10px">How to install</h1>
-      <p style="color:var(--muted);font-size:18px">These mods run on top of the FMods jailbreak. If your SYNC isn't jailbroken yet, do that first using FMods' own instructions.</p>
+      <p style="color:var(--muted);font-size:18px">These mods run on top of the <a href="https://www.fmods.net/" target="_blank" rel="noopener">FMods</a> jailbreak. If your SYNC isn't jailbroken yet, do that first using FMods' own instructions on fmods.net (free account required), including their Daemon and FMods Tools package.</p>
       <h2 style="font-size:24px;margin:30px 0 14px">Compatibility</h2>
       <div class="compat" style="max-width:none">${S.compat.map(c=>`<div><b>${esc(c.label)}</b><span>${esc(c.value)}</span></div>`).join("")}</div>
       <div class="note">A Ford SYNC update or recall reflash can replace the files these mods change. Installers check every file before writing and refuse anything they don't recognise, so nothing is overwritten blind. Run the Backup stick before any dealer visit.</div>
@@ -462,6 +462,8 @@
         <li>A red bar with a sad face on the installer screen means it stopped before changing anything it couldn't undo.</li>
         <li>Report problems on <a href="${esc(DEMO?"#":repoUrl+"/issues")}" target="_blank" rel="noopener">GitHub Issues</a>.</li>
       </ul>
+      <h2 style="font-size:24px;margin:34px 0 14px">Credits</h2>
+      <div class="note" style="margin-top:0">None of this would be possible without the <b>FMods team</b> and their free <a href="https://www.fmods.net/" target="_blank" rel="noopener">SYNC 3 jailbreak, Daemon and FMods Tools</a>. The Mods button builds on their 10" portrait (10P) work. These mods don't include any FMods or Ford files: each stick carries only its own changes and applies them to the files already on your SYNC. FMods content is free and so is everything here; if anyone is selling either, it's not from us. Thanks also to the SyncDB developers.</div>
     </div>`;
   }
 

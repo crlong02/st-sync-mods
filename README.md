@@ -40,7 +40,9 @@ Everything is free. If it saved you time, you can [tip on Ko-fi](https://ko-fi.c
 Want your own mod to show up in Mod Manager with an on/off switch? See [docs/mod-manager-toggle.md](docs/mod-manager-toggle.md).
 
 ## Credits
-These mods run on the FMods jailbreak and follow its installer conventions. Thanks to the FMods and SyncDB developers.
+These mods run on the [FMods](https://www.fmods.net/) SYNC 3 jailbreak, Daemon and FMods Tools, and follow its installer conventions. The Mods button builds on FMods' 10" portrait (10P) work. Huge thanks to the FMods team, and to the SyncDB developers.
+
+No FMods or Ford files are included here: each stick carries only its own changes and applies them to the files already on your SYNC. FMods content is free, and so is everything in this repo. Not affiliated with FMods.
 
 ## Disclaimer
 Not affiliated with or endorsed by Ford Motor Company. These mods change your vehicle's infotainment software and the gauge box connects to the vehicle's CAN bus. Use at your own risk. A dealer SYNC update or recall reflash may replace modified files.
