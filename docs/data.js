@@ -241,7 +241,7 @@ window.SITE = {
       notes: [],
       images: [],
       tagPrefix: "toolkit-v",
-      asset: "\\.zip$"
+      asset: "toolkit.*\\.zip$"
     }
   ],
 
