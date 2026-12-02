@@ -25,9 +25,11 @@ Free SYNC 3 mods and a flex-fuel gauge box for the 2020+ Ford Explorer ST with t
 | [ST Gauge Box](docs/gauge-box/README.md) | ESP32 box that reads the PCM and a flex-fuel sensor and feeds SYNC over Wi-Fi | — |
 
 ## Installing
+Install order: **Custom Settings → Mod Manager → Status Bar Icons and/or Gauges → Mods button.**
+
 Every SYNC mod installs from a USB stick. See the [install guide on the website](https://crlong02.github.io/st-sync-mods/#/install).
 
-Each installer checks every file it touches against known hashes, keeps a factory backup, and refuses to change anything it doesn't recognise. To uninstall, change `SyncMyMod/action.txt` to `UNINSTALL` and run the stick again.
+Each installer checks every file it touches against known hashes, keeps a factory backup, and refuses to change anything it doesn't recognise. The sticks carry no Ford files: where a mod changes one of Ford's screen files, the stick holds only the mod's own changes and rebuilds the file on the truck (see [mods/](mods/)). To uninstall, change `SyncMyMod/action.txt` to `UNINSTALL` and run the stick again.
 
 ## Support
 Report problems in [Issues](https://github.com/crlong02/st-sync-mods/issues) and attach the install log the stick saves.

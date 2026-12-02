@@ -1,0 +1,82 @@
+CHG1 8126871bf51a5b52860f31c3e7def0df37ce5f42067739edb92d8ae208dd3d52 f8a10be74dfac20df7b65e50805d7412e49784927d697d5878b9ac0e90c32b3d
+K 38
+A 58
+    // --- statusbar-icons-10p v1: show/hide status bar icons ---------------
+    // Settings: /fs/rwdata/statusbar-icons/config.json, written by
+    // customsettings/StatusBarIcons.qml. A key set to false hides that icon;
+    // anything else (or a missing/unreadable file) shows it, like stock.
+    // "on": false (Mod Manager switch) shows every icon.
+    // statusbar-icons-10p v1.6: "only during CarPlay / Android Auto" (config "projonly":true).
+    // Hide choices then apply only while a phone projection is on screen
+    // (same test Ford's Root.qml uses: projection domain 1, mode 1 = Android Auto, 2 = CarPlay).
+    property bool sbiProjOnly: false
+    readonly property bool sbiProjNow: {
+        try {
+            return ViewManager.activeDomain === 1
+                   && (AL2HMIBridge.projectionSource.projectionMode === 1 || AL2HMIBridge.projectionSource.projectionMode === 2)
+        } catch (e) { return false }
+    }
+    readonly property bool _sbiApply: !sbiProjOnly || sbiProjNow
+    property bool _sbiRawNav: true
+    readonly property bool sbiNav: _sbiRawNav || !_sbiApply
+    property bool _sbiRawWifi: true
+    readonly property bool sbiWifi: _sbiRawWifi || !_sbiApply
+    property bool _sbiRawEa: true
+    readonly property bool sbiEa: _sbiRawEa || !_sbiApply
+    property bool _sbiRawSignal: true
+    readonly property bool sbiSignal: _sbiRawSignal || !_sbiApply
+    property var _sbiReq: null
+    function _sbiRead() {
+        try {
+            var x = new XMLHttpRequest();
+            root._sbiReq = x;
+            x.onreadystatechange = function() {
+                if (x.readyState !== XMLHttpRequest.DONE) return;
+                var c = null;
+                try { c = JSON.parse(x.responseText); } catch (e) { c = null; }
+                // "on": false (set from Mod Manager) = mod switched off: show everything
+                if (c && typeof c === "object" && c.on !== false) {
+                    root.sbiProjOnly = (c.projonly === true);
+                    root._sbiRawNav = (c.nav !== false);
+                    root._sbiRawWifi = (c.wifi !== false);
+                    root._sbiRawEa = (c.ea !== false);
+                    root._sbiRawSignal = (c.signal !== false);
+                } else {
+                    root.sbiProjOnly = false;
+                    root._sbiRawNav = true;
+                    root._sbiRawWifi = true;
+                    root._sbiRawEa = true;
+                    root._sbiRawSignal = true;
+                }
+            };
+            x.open("GET", "file:///fs/rwdata/statusbar-icons/config.json");
+            x.send();
+        } catch (e2) { }
+    }
+    Timer {
+        interval: 3000; running: true; repeat: true; triggeredOnStart: true
+        onTriggered: root._sbiRead()
+    }
+    // --- end statusbar-icons-10p ------------------------------------------
+
+K 35
+S 1
+A 1
+        visible: iconStatus !== "Inactive" && !blockedByDomain && root.sbiNav
+K 155
+A 1
+                 && (root.sbiWifi || iconStatus === "MasterMuted" || iconStatus === "MicMuted" || iconStatus === "SystemUpdated")
+K 26
+S 1
+A 2
+                    && AL2HMIBridge.eaPhoneSource.emergencyAssistFeatureAvailable
+                    && root.sbiEa)
+K 32
+S 1
+A 1
+        visible: iconStatus === "EmergencyAssistOff" || ((!root.sbiEa || AL2HMIBridge.eaPhoneSource.emergencyAssistOnOffStatus || ! AL2HMIBridge.eaPhoneSource.emergencyAssistFeatureAvailable)
+K 2
+A 1
+                 && (root.sbiSignal || (iconStatus !== "signal" && iconStatus !== "normal" && iconStatus !== "roaming"))
+K 27
+E

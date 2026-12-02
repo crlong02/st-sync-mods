@@ -1,0 +1,126 @@
+CHG1 75e01a1c3c712df82bbddb688bfffb92144f465e755063062d35071deabcf3fd 4f0c65d8327048ee700215e59108acaa60c9843429724a354f4375d5aa5dfaf5
+K 35
+A 47
+    // --- Added by custom-settings-10p mod -------------------------------
+    // SYNC loads this +10inchP file under the base folder's URL, so try the
+    // page next to the base Settings.qml first, then the other spellings.
+    property var _customSettingsUrls: [
+        Qt.resolvedUrl("CustomSettings.qml"),
+        Qt.resolvedUrl("../CustomSettings.qml"),
+        "file:///fs/mp/fordhmi/qml/hmisettings/CustomSettings.qml"
+    ]
+    property int _customSettingsTry: 0
+    function openCustomSettings() {
+        _customSettingsTry = 0
+        customSettingsLoader.source = _customSettingsUrls[0]
+        customSettingsLoader.active = true
+    }
+    function closeCustomSettings() {
+        customSettingsLoader.active = false
+        customSettingsLoader.source = ""
+    }
+    showBackButton: customSettingsLoader.active
+    // v3: the 10P top-screen style hides the title-bar back arrow; force it on
+    // while Custom Settings (or one of its pages) is open.
+    backButtonItem.visible: customSettingsLoader.active
+    onBackTriggered: {
+        if (customSettingsLoader.active && customSettingsLoader.item)
+            customSettingsLoader.item.back()
+    }
+    onShownChanged: {
+        if (!shown && customSettingsLoader.active)
+            closeCustomSettings()
+    }
+    property bool _hasTitleButton: customSettingsLoader.item !== null && customSettingsLoader.item.titleButton === true
+    customTitleComponentArea: [
+        TextPushButton {
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            shape: HmiGui.Flatter
+            size: HmiGui.Bigger
+            visible: root._hasTitleButton
+            text: root._hasTitleButton ? customSettingsLoader.item.titleButtonText : ""
+            onClicked: {
+                if (customSettingsLoader.item)
+                    customSettingsLoader.item.onTitleButtonClicked()
+            }
+        }
+    ]
+    // ---------------------------------------------------------------------
+
+K 1
+S 1
+A 3
+    titleText: customSettingsLoader.active
+               ? (customSettingsLoader.item ? customSettingsLoader.item.currentTitle : "Custom Settings")
+               : qsTr("Settings")
+K 3
+A 1
+    topAreaObject.visible: !customSettingsLoader.active
+K 123
+S 1
+A 1
+    content: [ ScrollBarListView {
+K 4
+A 1
+        visible: !customSettingsLoader.active
+K 81
+A 25
+
+            // Added by custom-settings-10p mod: "Custom Settings" tile in the last category
+            ButtonGrid {
+                id: customSettingsGrid
+                objectName: "Settings_gridview_customsettings"
+
+                width: parent.width
+                height: childrenRect.height
+                visible: sectionIndex === categoryListModel.count
+
+                model: ListModel {
+                    ListElement { tileName: "Custom Settings" }
+                }
+
+                delegate: GridDelegate {
+                    objectName: "Settings_gridDelegate_customsettings"
+                    actionName: tileName
+                    iconName: "apps/icon_siriustravellink"
+                    driverRestrictedButton: false
+                    shown: root.shown
+                    active: true
+                    visible: true
+                    onClicked: root.openCustomSettings()
+                }
+            }
+K 1
+S 1
+A 28
+    },
+
+    // Added by custom-settings-10p mod: hosts CustomSettings.qml
+    Loader {
+        id: customSettingsLoader
+        width: parent.width
+        height: parent.height
+        active: false
+
+        onActiveChanged: {
+            if (root.parent && root.parent.topScreenViewActive !== undefined)
+                root.parent.topScreenViewActive += active ? 1 : -1
+        }
+        onLoaded: {
+            item.parentLoader = customSettingsLoader
+        }
+        onSourceChanged: {
+            if (source == "" && active)
+                active = false
+        }
+        onStatusChanged: {
+            if (status === Loader.Error && root._customSettingsTry < root._customSettingsUrls.length - 1) {
+                root._customSettingsTry++
+                console.warn("custom-settings-10p: trying " + root._customSettingsUrls[root._customSettingsTry])
+                source = root._customSettingsUrls[root._customSettingsTry]
+            }
+        }
+    } ]
+K 2
+E

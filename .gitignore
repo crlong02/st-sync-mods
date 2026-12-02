@@ -11,3 +11,9 @@ desktop.ini
 
 # Gerber zip for PCB ordering is committed on purpose
 !hardware/**/*-gerbers.zip
+
+# stick build output
+mods/build/
+
+# Per-box Wi-Fi password
+firmware/**/secrets.h

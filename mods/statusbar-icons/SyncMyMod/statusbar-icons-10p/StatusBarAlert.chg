@@ -1,0 +1,49 @@
+CHG1 4e83f7d82b34dea13cf0cc085bf17666bb123b9bcf73461a1359160b7d83c920 c28fa71bacd77e6a0427f47f729f0f9964a58023c9a8f37ddc71f3ea5350e257
+K 21
+S 1
+A 43
+    property bool wirelessChargingVisible: (_hmiphoneController.phoneSource.wirelessChargingStatus === AL2HMIBridge.PhoneSource.NormalCharging) &&  _hmiphoneController.phoneSource.wacmSupported && root.sbiWcharge
+
+    // --- statusbar-icons-10p v1.7: "Wireless charging" switch -------------
+    // /fs/rwdata/statusbar-icons/config.json key "wcharge": false hides only the
+    // wireless-charging icon; SiriusXM weather alerts in this slot still show.
+    // "on": false (Mod Manager) or a missing/unreadable file shows it (stock).
+    // "projonly": true applies the choice only during CarPlay / Android Auto.
+    property bool sbiProjOnly: false
+    readonly property bool sbiProjNow: {
+        try {
+            return ViewManager.activeDomain === 1
+                   && (AL2HMIBridge.projectionSource.projectionMode === 1 || AL2HMIBridge.projectionSource.projectionMode === 2)
+        } catch (e) { return false }
+    }
+    property bool _sbiRawWcharge: true
+    readonly property bool sbiWcharge: _sbiRawWcharge || !(!sbiProjOnly || sbiProjNow)
+    property var _sbiReq: null
+    function _sbiRead() {
+        try {
+            var x = new XMLHttpRequest();
+            root._sbiReq = x;
+            x.onreadystatechange = function() {
+                if (x.readyState !== XMLHttpRequest.DONE) return;
+                var c = null;
+                try { c = JSON.parse(x.responseText); } catch (e) { c = null; }
+                if (c && typeof c === "object" && c.on !== false) {
+                    root.sbiProjOnly = (c.projonly === true);
+                    root._sbiRawWcharge = (c.wcharge !== false);
+                } else {
+                    root.sbiProjOnly = false;
+                    root._sbiRawWcharge = true;
+                }
+            };
+            x.open("GET", "file:///fs/rwdata/statusbar-icons/config.json");
+            x.send();
+        } catch (e2) { }
+    }
+    // a property, not a child: StatusWidget's default property only takes Items
+    property Timer _sbiTimer: Timer {
+        interval: 3000; running: true; repeat: true; triggeredOnStart: true
+        onTriggered: root._sbiRead()
+    }
+    // --- end statusbar-icons-10p ------------------------------------------
+K 25
+E

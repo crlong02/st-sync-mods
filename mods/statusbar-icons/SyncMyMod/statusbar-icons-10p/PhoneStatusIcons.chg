@@ -1,0 +1,72 @@
+CHG1 26146158292219735bc217677a86c941ceee2ae4940dbb5b0e9d4c32926b7290 ee83e4fbc8589b0fc727c740792f790d8559f6b79df7b119cd92654c6a7702f5
+K 16
+A 54
+    // --- statusbar-icons-10p v1: show/hide status bar icons ---------------
+    // Settings: /fs/rwdata/statusbar-icons/config.json, written by
+    // customsettings/StatusBarIcons.qml. A key set to false hides that icon;
+    // anything else (or a missing/unreadable file) shows it, like stock.
+    // "on": false (Mod Manager switch) shows every icon.
+    // statusbar-icons-10p v1.6: "only during CarPlay / Android Auto" (config "projonly":true).
+    // Hide choices then apply only while a phone projection is on screen
+    // (same test Ford's Root.qml uses: projection domain 1, mode 1 = Android Auto, 2 = CarPlay).
+    property bool sbiProjOnly: false
+    readonly property bool sbiProjNow: {
+        try {
+            return ViewManager.activeDomain === 1
+                   && (AL2HMIBridge.projectionSource.projectionMode === 1 || AL2HMIBridge.projectionSource.projectionMode === 2)
+        } catch (e) { return false }
+    }
+    readonly property bool _sbiApply: !sbiProjOnly || sbiProjNow
+    property bool _sbiRawEa: true
+    readonly property bool sbiEa: _sbiRawEa || !_sbiApply
+    property bool _sbiRawSignal: true
+    readonly property bool sbiSignal: _sbiRawSignal || !_sbiApply
+    property bool _sbiRawBatt: true
+    readonly property bool sbiBatt: _sbiRawBatt || !_sbiApply
+    property var _sbiReq: null
+    function _sbiRead() {
+        try {
+            var x = new XMLHttpRequest();
+            root._sbiReq = x;
+            x.onreadystatechange = function() {
+                if (x.readyState !== XMLHttpRequest.DONE) return;
+                var c = null;
+                try { c = JSON.parse(x.responseText); } catch (e) { c = null; }
+                // "on": false (set from Mod Manager) = mod switched off: show everything
+                if (c && typeof c === "object" && c.on !== false) {
+                    root.sbiProjOnly = (c.projonly === true);
+                    root._sbiRawEa = (c.ea !== false);
+                    root._sbiRawSignal = (c.signal !== false);
+                    root._sbiRawBatt = (c.batt !== false);
+                } else {
+                    root.sbiProjOnly = false;
+                    root._sbiRawEa = true;
+                    root._sbiRawSignal = true;
+                    root._sbiRawBatt = true;
+                }
+            };
+            x.open("GET", "file:///fs/rwdata/statusbar-icons/config.json");
+            x.send();
+        } catch (e2) { }
+    }
+    Timer {
+        interval: 3000; running: true; repeat: true; triggeredOnStart: true
+        onTriggered: root._sbiRead()
+    }
+    // --- end statusbar-icons-10p ------------------------------------------
+
+K 6
+A 1
+                 && root.sbiSignal
+K 20
+S 1
+A 1
+        visible: iconStatus !== "inactive" && root.sbiSignal
+K 9
+A 1
+                 && root.sbiBatt
+K 21
+A 1
+                 && root.sbiEa
+K 18
+E

@@ -1,0 +1,169 @@
+#!/bin/sh
+# mod-manager-10p v6.6 (status.sh 6.5: knows gauges v0.14 and the clock file shared with Status Bar Icons): adds a "Mod Manager" page to the FMods Custom Settings menu.
+#   ModManager.qml -> /fs/mp/fordhmi/qml/hmisettings/customsettings/
+#   status.sh      -> /fs/rwdata/modmanager/
+#   icon_mod_wrench_*.png -> themes/ford-10P-MY20/icons/{day,night}/50x50/settings/ (new files)
+# Both are NEW files (no factory file is replaced). action.txt = INSTALL or UNINSTALL.
+
+HOME_DIR=${1:?usage: install.sh <SyncMyMod dir on USB>}
+USB=$(dirname "$HOME_DIR")
+PKG="$HOME_DIR/mod-manager-10p"
+PATH=/fs/rwdata/dev:/proc/boot:/bin:/usr/bin:/fs/mp/bin:/fs/mp/usr/bin:$PATH
+export PATH
+
+PAGE_DIR=/fs/mp/fordhmi/qml/hmisettings/customsettings
+PAGE="$PAGE_DIR/ModManager.qml"
+SCRIPT_DIR=/fs/rwdata/modmanager
+SCRIPT="$SCRIPT_DIR/status.sh"
+PAGE_SHA=bb28a6148eb3db3d707d3e8a28f06fe82f881b9672246765331e06e28faf5ef6
+OLD_PAGE_SHAS="6c86fcddbb617e1ef79b7459d69539a3295a697e38cc605f101f977ba8f5236b 9c8dbb8ce8b1454df0f9e3a27f0c7b93a6380f6e057fd7f20523231fcc7587eb a01d8a5bdd7de31cfbfbc84125bae9f396a7cf404d87c20ec8a190e11f275e0e 592deef57faf87d9dd214cc06c28531afee6fa32d80466113ef6c66cc54b64df 24f63b6c360e4c8e6010da2d49466a6909442a65a8a06503e5a64f69bf87bbbc 4f9ccd14e0316edb3de44ef8c2709932d134c34f5b732dd930fab7c1a8405b9c 6f0d0bede863db7c9eadd051adf2d32360a3a57e91c45bd56505648e93afda76 8a9639a242ba8613ceac27e2cd027e1b03a2d8ffc4bc8dd2297a26a152652ad1 f13513c17bdfbdb73d26e2d23eeb7810cf86c4311dfb860e1943fddf57723278"
+SCRIPT_SHA=22c94c138823abb917eca7fb91fbcdd4bb4e8fa5873f8c46d03af648869d459c
+OLD_SCRIPT_SHAS="9ff49ffb89e7709dbf6f7b86cef1f9fe26fc961b5ab974bfbee6cb97e1324172 09a19ebca18c41dcbfc968c47cda6f70b9ccf8aef4775d51978127218685efbd dcce910affaff590cb9dc2670dfaa5b4be7becac6918c0478e79c7236bd11c7f 9ece0dab05b5ddaf3ce3316d7174e573789b366f409fac8ff3c53cab40c3ca86 073748f55a899342fd9b0e692a7e58f50a197073e0335eb5c1d9b108d611b541 e33d2560e4c3b0bd6ba8d8c7e5c560fae5cd7f1582c25047ddf4a0b1611c29b4 f37f9c1b5669fcf1bc12aa6fe3469b315e567eef0e576997322c5e0dd92a7e34 5a394bf1e78dc8d644290d9702a3bfe563bfce59e9d30cc33ac42e64d6fb3454 cd0c946b118c0861517691424cd209c0f1023602df0981cda3b1e5c0f4d59eaa 537bfd074a675ec32f168c2e7d6c9bb02e9e939fa71b3075acaa0f7341eb0486 41fca9d33a751c75c4380de407587b7654d099ad5ed47f2a465969d3ee2f8d34 a8fde94e67b9a83abae91f6011ec52297eda788de2e374e4c1bb52f1e5d8e3a6"
+
+LOG="$USB/mod-manager-10p.log"
+RUNLOG=/fs/tmpfs/mod-manager-10p.log
+exec >> "$RUNLOG" 2>&1
+echo "=== mod-manager-10p v6.6 $(date) ==="
+
+FIFO=/fs/tmpfs/status
+UI=0
+UIPID=
+if command -v instutility >/dev/null 2>&1; then
+    instutility &
+    UIPID=$!
+    n=0
+    while [ ! -p "$FIFO" ] && [ "$n" -lt 10 ]; do sleep 1; n=$((n + 1)); done
+    [ -p "$FIFO" ] && kill -0 "$UIPID" 2>/dev/null && UI=1
+fi
+say() {
+    echo "$(date) $*"
+    if [ "$UI" = 1 ] && kill -0 "$UIPID" 2>/dev/null; then
+        printf '%s\n' "$*" > "$FIFO"
+    fi
+}
+sha() { r=$(LD_LIBRARY_PATH=/fs/mp/usr/lib openssl dgst -sha256 "$1" 2>/dev/null) || return 1; echo "${r##* }"; }
+
+RW=0
+finish() {
+    if [ "$RW" = 1 ]; then remount_ro.sh || echo "WARNING: read-only remount failed"; fi
+    sync; sync
+    say "PROGRESS 100"
+    say "$1"
+    cp "$RUNLOG" "$LOG" 2>/dev/null; sync
+    say "Remove USB to restart SYNC."
+    while [ -e "$USB" ]; do sleep 1; done
+    if [ "$UI" = 1 ] && kill -0 "$UIPID" 2>/dev/null; then
+        printf 'REBOOT\n' > "$FIFO" &
+        sleep 8
+    fi
+    shutdown -S reboot
+    exit "$2"
+}
+fail() { echo "ERROR: $*"; say "ERROR $*"; finish "FAILED: $*" 1; }
+
+# --- custom tile icons (new PNG files next to Ford's; never replaces one) ---
+# $PKG/icons/icons.sha lines: "<sha256> <mode>/50x50/settings/<file>.png"
+ICON_ROOT=/fs/mp/fordhmi/qml/themes/ford-10P-MY20/icons
+icons_pkg_ok() {
+    [ -f "$PKG/icons/icons.sha" ] || return 1
+    while read -r s rel; do
+        [ -n "$rel" ] || continue
+        [ "$(sha "$PKG/icons/$(echo "$rel" | sed 's#/#_#g')")" = "$s" ] || return 1
+    done < "$PKG/icons/icons.sha"
+}
+# 0 = all ours and present; 1 = some missing; 2 = a file with our name but other content
+icons_state() {
+    st=0
+    while read -r s rel; do
+        [ -n "$rel" ] || continue
+        f="$ICON_ROOT/$rel"
+        if [ -e "$f" ]; then [ "$(sha "$f")" = "$s" ] || return 2
+        else st=1; fi
+    done < "$PKG/icons/icons.sha"
+    return $st
+}
+icons_put() {
+    while read -r s rel; do
+        [ -n "$rel" ] || continue
+        f="$ICON_ROOT/$rel"
+        [ -d "$(dirname "$f")" ] || { echo "icon folder missing: $(dirname "$f")"; return 1; }
+        cp "$PKG/icons/$(echo "$rel" | sed 's#/#_#g')" "$f.tmp" && mv -f "$f.tmp" "$f" &&
+            [ "$(sha "$f")" = "$s" ] || { rm -f "$f.tmp"; echo "icon copy failed: $f"; return 1; }
+        echo "icon $f"
+    done < "$PKG/icons/icons.sha"
+}
+icons_remove() {
+    while read -r s rel; do
+        [ -n "$rel" ] || continue
+        f="$ICON_ROOT/$rel"
+        [ -e "$f" ] && [ "$(sha "$f")" = "$s" ] && rm -f "$f"
+    done < "$PKG/icons/icons.sha"
+    return 0
+}
+
+
+ACTION=$(tr -d '\r\n ' < "$PKG/action.txt")
+case "$ACTION" in INSTALL|UNINSTALL) ;; *) fail "action.txt must say INSTALL or UNINSTALL" ;; esac
+say "DEV Mod Manager page v6.6 - $ACTION"
+say "$ACTION in progress. Keep USB connected."
+say "PROGRESS 10"
+
+command -v openssl >/dev/null 2>&1 || fail "openssl missing"
+
+# --- preflight -------------------------------------------------------------
+if [ "$ACTION" = INSTALL ]; then
+    [ -d "$PAGE_DIR" ] || fail "Custom Settings folder not found (FMods Custom Settings mod missing)"
+    [ "$(sha "$PKG/ModManager.qml")" = "$PAGE_SHA" ] || fail "package copy of ModManager.qml damaged"
+    [ "$(sha "$PKG/status.sh")" = "$SCRIPT_SHA" ] || fail "package copy of status.sh damaged"
+    icons_pkg_ok || fail "package icons damaged"
+    icons_state; [ $? = 2 ] && fail "an icon file with our name but other content exists - not overwriting"
+    if [ -e "$PAGE" ]; then
+        got=$(sha "$PAGE"); ok=0
+        for w in $PAGE_SHA $OLD_PAGE_SHAS; do [ "$got" = "$w" ] && ok=1; done
+        [ "$ok" = 1 ] || fail "a different ModManager.qml is already there - not overwriting"
+    fi
+    if [ "$(sha "$PAGE")" = "$PAGE_SHA" ] && [ "$(sha "$SCRIPT")" = "$SCRIPT_SHA" ] && icons_state; then
+        finish "Already installed." 0
+    fi
+else
+    for f in "$PAGE" "$SCRIPT"; do
+        if [ -e "$f" ]; then
+            got=$(sha "$f"); ok=0
+            if [ "$f" = "$SCRIPT" ]; then for w in $SCRIPT_SHA $OLD_SCRIPT_SHAS; do [ "$got" = "$w" ] && ok=1; done
+            else for w in $PAGE_SHA $OLD_PAGE_SHAS; do [ "$got" = "$w" ] && ok=1; done; fi
+            [ "$ok" = 1 ] || fail "$f was changed by something else - not deleting it"
+        fi
+    done
+    icons_state; IST=$?
+    [ -e "$PAGE" ] || [ -e "$SCRIPT" ] || [ "$IST" = 0 ] || finish "Already uninstalled." 0
+fi
+
+say "PROGRESS 40"
+# status.sh lives on /fs/rwdata (normally writable)
+if [ "$ACTION" = INSTALL ]; then
+    mkdir -p "$SCRIPT_DIR" && cp "$PKG/status.sh" "$SCRIPT" && chmod 755 "$SCRIPT" &&
+        [ "$(sha "$SCRIPT")" = "$SCRIPT_SHA" ] || fail "could not install status.sh"
+else
+    rm -f "$SCRIPT" || fail "could not remove status.sh"
+fi
+
+# --- the page lives on /fs/mp: make it writable (same method as FMods) ------
+say "PROGRESS 60"
+/bin/mount | while read dev on mp rest; do
+    case "$dev" in /fs/images/overlay*) /bin/umount /fs/mp || exit 1 ;; esac
+done || fail "cannot remove overlay mount"
+RW=1
+/bin/mount -uw /fs/mp || fail "cannot make /fs/mp writable"
+
+if [ "$ACTION" = INSTALL ]; then
+    [ -d "$PAGE_DIR" ] || fail "Custom Settings folder missing after remount"
+    cp "$PKG/ModManager.qml" "$PAGE.tmp" && mv -f "$PAGE.tmp" "$PAGE" &&
+        [ "$(sha "$PAGE")" = "$PAGE_SHA" ] || { rm -f "$PAGE.tmp" "$PAGE"; fail "could not install ModManager.qml"; }
+    say "PROGRESS 80"
+    icons_put || { icons_remove; fail "could not install the tile icon"; }
+else
+    rm -f "$PAGE" || fail "could not remove ModManager.qml"
+    icons_remove
+fi
+
+finish "$ACTION complete." 0

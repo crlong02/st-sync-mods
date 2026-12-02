@@ -1,0 +1,78 @@
+CHG1 2996baf082ab0c0f0536f71d89f88f0665eb5f1a019717857c06477e2ccdea0c 217910edcc5fb2c049c9dd8f4dc035c57bba873d8ac3447f03a2399965ca101a
+K 28
+A 56
+
+    // --- statusbar-icons-10p v1.5: seat / wheel / set-temperature switches --
+    // Shared by both sides of the 10" portrait status bar. The driver copy is
+    // named "StatusBarDriverTemperature_heatedSeatTemp" by its parent; the
+    // passenger copy "StatusbarPassengerContent_heatedSeatTemp".
+    // Keys in /fs/rwdata/statusbar-icons/config.json (false = hide):
+    //   driver: dseat, dtemp, wheel    passenger: pseat, ptemp
+    // "on": false (Mod Manager) or a missing/unreadable file shows everything.
+    readonly property bool _sbiDriver: objectName.indexOf("Driver") >= 0
+    // statusbar-icons-10p v1.6: "only during CarPlay / Android Auto" (config "projonly":true).
+    // Hide choices then apply only while a phone projection is on screen
+    // (same test Ford's Root.qml uses: projection domain 1, mode 1 = Android Auto, 2 = CarPlay).
+    property bool sbiProjOnly: false
+    readonly property bool sbiProjNow: {
+        try {
+            return ViewManager.activeDomain === 1
+                   && (AL2HMIBridge.projectionSource.projectionMode === 1 || AL2HMIBridge.projectionSource.projectionMode === 2)
+        } catch (e) { return false }
+    }
+    readonly property bool _sbiApply: !sbiProjOnly || sbiProjNow
+    property bool _sbiRawSeat: true
+    readonly property bool sbiSeat: _sbiRawSeat || !_sbiApply
+    property bool _sbiRawTemp: true
+    readonly property bool sbiTemp: _sbiRawTemp || !_sbiApply
+    property bool _sbiRawWheel: true
+    readonly property bool sbiWheel: _sbiRawWheel || !_sbiApply
+    property var _sbiReq: null
+    function _sbiRead() {
+        try {
+            var x = new XMLHttpRequest();
+            root._sbiReq = x;
+            x.onreadystatechange = function() {
+                if (x.readyState !== XMLHttpRequest.DONE) return;
+                var c = null;
+                try { c = JSON.parse(x.responseText); } catch (e) { c = null; }
+                if (c && typeof c === "object" && c.on !== false) {
+                    root.sbiProjOnly = (c.projonly === true);
+                    root._sbiRawSeat = (c[root._sbiDriver ? "dseat" : "pseat"] !== false);
+                    root._sbiRawTemp = (c[root._sbiDriver ? "dtemp" : "ptemp"] !== false);
+                    root._sbiRawWheel = (c.wheel !== false);
+                } else {
+                    root.sbiProjOnly = false;
+                    root._sbiRawSeat = true;
+                    root._sbiRawTemp = true;
+                    root._sbiRawWheel = true;
+                }
+            };
+            x.open("GET", "file:///fs/rwdata/statusbar-icons/config.json");
+            x.send();
+        } catch (e2) { }
+    }
+    Timer {
+        interval: 3000; running: true; repeat: true; triggeredOnStart: true
+        onTriggered: root._sbiRead()
+    }
+    // --- end statusbar-icons-10p ------------------------------------------
+K 41
+S 3
+A 3
+                             && ( (root.heatedSeatIconVisible && root.sbiSeat)
+                                 || (root.sbiTemp && txtClimateTemp.text !== "")
+                                 || (root.wheelVisible && root.sbiWheel))
+K 16
+S 1
+A 1
+        visible: root.sbiWheel && root.wheelVisible && ViewManager.activeDomain !== HmiGui.HomeDomain && root.leftHandDriveVehicleEnabled
+K 24
+S 1
+A 1
+        visible: root.sbiSeat && root.heatedSeatIconVisible && ViewManager.activeDomain !== HmiGui.HomeDomain
+K 12
+A 1
+        visible: root.sbiTemp
+K 11
+E

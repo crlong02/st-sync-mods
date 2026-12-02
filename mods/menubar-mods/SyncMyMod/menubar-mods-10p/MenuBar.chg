@@ -1,0 +1,305 @@
+CHG1 47755494bacb02c32c80bce30f06bc5da24fef6e72d847f76a142219f999e978 d715161788a599aadc0cf6408189a6ff93bceaa954b41a00695398f016c44053
+K 12
+A 12
+// menubar-mods-10p v1.3 (2026-12-01): adds a "Mods" button between Media and Settings.
+// Mod Manager can switch it off (/fs/rwdata/menubar-mods-10p/config.json "on":false):
+// the button and its gap disappear within 3 s and the bar is back to Ford's layout.
+// v1.3: long press also hops via Settings from the Navigation map and any see-through view
+//       (the Home screen is see-through with or without Android Auto).
+// v1.2: wrench icon loaded from the night-mode PNGs (light on the dark bar, both modes);
+//       long press from Home / projection (see-through screens, where Gauge Dash won't
+//       open so it can't cover the camera) switches to Settings first, then opens it.
+// Short press opens Custom Settings (custom-settings-10p), long press opens Gauge Dash
+// (gauges-10p). The button sits in a gap left in front of the Settings button; all
+// widths and the selection highlight count one extra slot.
+//
+K 9
+A 140
+
+    // --- menubar-mods-10p ----------------------------------------------------
+    property bool _modsOn: true                  // Mod Manager switch (missing/unreadable file = on)
+    property var _modsCfgReq: null
+    function _modsReadCfg() {
+        try {
+            var x = new XMLHttpRequest()
+            root._modsCfgReq = x
+            x.onreadystatechange = function() {
+                if (x.readyState !== XMLHttpRequest.DONE) return
+                var c = null
+                try { c = JSON.parse(x.responseText) } catch (e) { c = null }
+                var on = !(c && typeof c === "object" && c.on === false)
+                if (on !== root._modsOn) { root._modsOn = on; if (!on) root.modsActive = false }
+            }
+            x.open("GET", "file:///fs/rwdata/menubar-mods-10p/config.json")
+            x.send()
+        } catch (e2) { }
+    }
+    Timer {
+        interval: 3000; repeat: true; running: true; triggeredOnStart: true
+        onTriggered: root._modsReadCfg()
+    }
+    property int _modsSettingsIndex: -1          // model index of the Settings button
+    property string _modsSettingsRootView: ""
+    readonly property int _modsSlot: _modsSettingsIndex >= 0 ? _modsSettingsIndex : listView.count
+    readonly property int _slotCount: listView.count + (_modsOn ? 1 : 0)
+    property bool modsActive: false              // Custom Settings is open
+    property var _modsSettingsObj: null
+    property var _modsDashObj: null
+    property double _modsLastSearch: 0
+
+    function _modsTop() {
+        var t = root
+        while (t.parent) t = t.parent
+        return t
+    }
+    // breadth-first search under the window for an item with this objectName that
+    // has the given function; limited so it can never stall the UI
+    function _modsFind(name, fn) {
+        var q = [_modsTop()], n = 0
+        while (q.length > 0 && n < 6000) {
+            var it = q.shift(); n++
+            try {
+                if (it.objectName === name && typeof it[fn] === "function") return it
+                var k = it.children
+                if (k) for (var i = 0; i < k.length; i++) q.push(k[i])
+            } catch (e) { }
+        }
+        return null
+    }
+    function _modsSettings() {
+        try { if (_modsSettingsObj && _modsSettingsObj.objectName === "Settings") return _modsSettingsObj } catch (e) { }
+        _modsSettingsObj = null
+        var now = Date.now()
+        if (now - _modsLastSearch < 800) return null
+        _modsLastSearch = now
+        _modsSettingsObj = _modsFind("Settings", "openCustomSettings")
+        return _modsSettingsObj
+    }
+    function _modsSlotOf(i) { return (_modsOn && i >= _modsSlot) ? i + 1 : i }
+    function _modsHighlightSlot() { return (_modsOn && modsActive) ? _modsSlot : _modsSlotOf(listView.currentIndex) }
+
+    property int _modsOpenTries: 0
+    function modsOpen() {
+        var s = _modsSettings()
+        if (ViewManager.activeDomain === HmiGui.SettingsDomain && s) {
+            s.openCustomSettings(); modsActive = true; return
+        }
+        root.moduleRequest(HmiGui.SettingsDomain, _modsSettingsRootView)
+        _modsLastSearch = 0
+        _modsOpenTries = 0
+        modsOpenTimer.restart()
+    }
+    property int _modsDashTries: 0
+    function modsOpenDash() {
+        var dom = ViewManager.activeDomain
+        var seeThrough = false
+        try { seeThrough = !!(ViewManager.activeViewItem && ViewManager.activeViewItem.transparentWindow) } catch (e) { }
+        if (seeThrough || dom === HmiGui.HomeDomain || dom === HmiGui.AppsGALProjectionDomain
+                || dom === HmiGui.AppsDIOProjectionDomain || dom === HmiGui.NavigationProjectionDomain
+                || dom === HmiGui.NavigationDomain) {
+            root.moduleRequest(HmiGui.SettingsDomain, _modsSettingsRootView)
+            _modsDashTries = 0
+            modsDashTimer.restart()
+            return
+        }
+        _modsCallDash()
+    }
+    function _modsCallDash() {
+        var d = null
+        try { if (_modsDashObj && typeof _modsDashObj.gOpenDash === "function") d = _modsDashObj } catch (e) { }
+        if (!d) { d = _modsFind("statusBarCenterContent", "gOpenDash"); _modsDashObj = d }
+        if (d) { try { d.gOpenDash() } catch (e2) { } }
+    }
+    function modsSettingsPressed() {
+        // Settings button while Custom Settings is open: back to the Settings grid
+        var s = _modsSettings()
+        if (s && s.showBackButton === true) { try { s.closeCustomSettings() } catch (e) { } }
+        modsActive = false
+    }
+    Timer {
+        id: modsOpenTimer
+        interval: 100; repeat: true
+        onTriggered: {
+            root._modsOpenTries++
+            if (ViewManager.activeDomain === HmiGui.SettingsDomain) {
+                root._modsLastSearch = 0
+                var s = root._modsSettings()
+                if (s) { s.openCustomSettings(); root.modsActive = true; stop(); return }
+            }
+            if (root._modsOpenTries > 30) stop()
+        }
+    }
+    Timer {
+        // long press from Home: wait for Settings to be on screen, then open Gauge Dash
+        id: modsDashTimer
+        interval: 150; repeat: true
+        onTriggered: {
+            root._modsDashTries++
+            if (ViewManager.activeDomain === HmiGui.SettingsDomain && root._modsDashTries >= 3) {
+                stop(); root._modsCallDash(); return
+            }
+            if (root._modsDashTries > 25) stop()
+        }
+    }
+    Timer {
+        // keeps the highlight right (Custom Settings can also be opened from the grid
+        // and closed with its back arrow)
+        interval: 400; repeat: true; running: root._modsOn
+        onTriggered: {
+            var on = false
+            if (ViewManager.activeDomain === HmiGui.SettingsDomain) {
+                var s = root._modsSettings()
+                on = !!(s && s.showBackButton === true)
+            }
+            if (on !== root.modsActive) root.modsActive = on
+        }
+    }
+    // --- end menubar-mods-10p ------------------------------------------------
+K 47
+S 1
+A 1
+        readonly property real      _defaultDelegateWidth: (listView.width-_dividerWidthPx)/root._slotCount
+K 11
+A 4
+        }
+        // menubar-mods-10p: width of a visual slot (the last slot takes the spare pixel)
+        function getSlotWidth(slot){
+            return slot === root._slotCount-1 ? _private._defaultDelegateWidth+1 : _private._defaultDelegateWidth;
+K 101
+S 1
+A 1
+                model: root._slotCount + 1
+K 23
+S 1
+A 1
+            model: root._slotCount
+K 2
+S 1
+A 1
+                width: listView.width/root._slotCount
+K 25
+S 1
+A 1
+        width: _private.getSlotWidth(root._modsHighlightSlot())
+K 2
+S 2
+A 2
+        x: _hmiSettings.controller.hmiRequestedLanguageChange ? (_private._menuBarOnScreenWidth - (_private._menuBarOnScreenWidth/root._slotCount) - 1)
+                                                                          : (root._modsHighlightSlot() * _private._defaultDelegateWidth)+1.0 // accomodate 2px-wide divider
+K 60
+A 6
+                                                   && !(moduleDomain === HmiGui.SettingsDomain && root._modsOn && root.modsActive)
+            // menubar-mods-10p: the Settings button reports its index, and gets a gap in front for Mods
+            readonly property bool _isSettings: moduleDomain === HmiGui.SettingsDomain
+            property int modsIdx: index
+            onModsIdxChanged: if (_isSettings) root._modsSettingsIndex = modsIdx
+            readonly property real _lead: (root._modsOn && index === root._modsSlot) ? _private._defaultDelegateWidth : 0
+K 4
+S 1
+A 1
+            width: _lead + _private.getSlotWidth(root._modsSlotOf(index))
+K 3
+S 2
+A 8
+            Component.onCompleted: {
+                ViewManager.activeDomainChanged.connect(handleDomainChange)
+                if (_isSettings) { root._modsSettingsIndex = index; root._modsSettingsRootView = moduleRootView }
+            }
+            Component.onDestruction: {
+                ViewManager.activeDomainChanged.disconnect(handleDomainChange)
+                if (_isSettings && root._modsSettingsIndex === modsIdx) root._modsSettingsIndex = -1
+            }
+K 6
+A 7
+
+            Item {
+            // menubar-mods-10p: the button itself, right of the gap
+            id: cell
+            x: delegateRoot._lead
+            width: delegateRoot.width - delegateRoot._lead
+            height: delegateRoot.height
+K 8
+A 1
+                    if (moduleDomain === HmiGui.SettingsDomain && root._modsOn) root.modsSettingsPressed();
+K 79
+A 1
+            }   // end cell (menubar-mods-10p)
+K 51
+A 75
+
+    // --- menubar-mods-10p: the Mods button ------------------------------------
+    Item {
+        id: modsButton
+        objectName: "MenuBar_modsButton"
+
+        readonly property bool active: root.modsActive
+        property bool held: false
+        x: root._modsSlot * _private._defaultDelegateWidth + 1
+        width: _private.getSlotWidth(root._modsSlot)
+        height: _private._menuBarOnScreenHeight
+        z: 2
+        visible: root._modsOn
+        enabled: root._modsOn && ViewController.activeMenuDomains.indexOf(HmiGui.SettingsDomain) !== -1
+        opacity: enabled ? 1.0 : 0.5
+
+        MouseArea {
+            id: modsMouse
+            property bool beepOnClick: true
+            anchors.fill: parent
+            onPressed: modsButton.held = false
+            onPressAndHold: {
+                modsButton.held = true
+                ViewController.buttonClicked(modsMouse)
+                root.modsOpenDash()
+            }
+            onClicked: {
+                if (modsButton.held) return
+                ViewController.buttonClicked(modsMouse)
+                root.modsOpen()
+            }
+        }
+
+        HmiImage {
+            // pressed highlight, same asset as the other buttons
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            source: UiTheme.palette.image(_private.getPressedAsset())
+            opacity: modsMouse.pressed ? 1.0 : 0.0
+            visible: opacity > 0.01
+            height: sourceSize.height
+            Behavior on opacity { NumberAnimation { duration: 200 } }
+        }
+
+        HmiImage {
+            id: modsIcon
+            readonly property string postfix: modsMouse.pressed ? (modsButton.active ? "_selectedpressed" : "_activepressed")
+                                                                : (modsButton.active ? "_selected" : "_active")
+            anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: _style.delegateStyle.iconTopMargin }
+            width: 50
+            height: 50
+            fillMode: Image.PreserveAspectFit
+            // night-mode PNGs (installed by Mod Manager v6.4): light grey, blue when selected
+            source: "file:///fs/mp/fordhmi/qml/themes/ford-10P-MY20/icons/night/50x50/settings/icon_mod_wrench" + postfix + ".png"
+        }
+
+        TextLabel {
+            anchors {
+                left: parent.left
+                leftMargin: UiTheme.styleRoot.generalMarginSmall
+                right: parent.right
+                rightMargin: UiTheme.styleRoot.generalMarginSmall
+                verticalCenter: modsIcon.verticalCenter
+                verticalCenterOffset: (11) + _style.delegateStyle.iconBottomMargin + (modsIcon.height/2)
+            }
+            elide: Text.ElideRight
+            text: "Mods"
+            horizontalAlignment: Text.AlignHCenter
+            color: modsMouse.pressed ? (modsButton.active ? _style.delegateStyle.pressedTextColor : _style.delegateStyle.activatedTextColor)
+                                     : (modsButton.active ? _style.delegateStyle.activatedTextColor : _style.delegateStyle.textColor)
+            variation: (modsMouse.pressed || modsButton.active) ? _style.delegateStyle.textLabelVariationPressed
+                                                                : _style.delegateStyle.textLabelVariation
+        }
+    }
+    // --- end menubar-mods-10p --------------------------------------------------
+
+K 16
+E

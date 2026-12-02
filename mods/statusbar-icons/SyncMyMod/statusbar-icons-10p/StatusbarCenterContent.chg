@@ -1,0 +1,592 @@
+CHG1 af530c1368962f5c436cf32fa7102f811b258f2d82e93018b90c6495ac61ffc6 de51ffe1faae26e66ae7a6e8ff37d4530c825925d9398d9db6c22d12530d36f3
+K 10
+A 4
+
+// gauge-statusbar-10p v0.14 (v0.13 + rides out short data dropouts: keeps the last
+// readings for up to 5 s of slow, empty or repeated replies before hiding)
+// v0.13: gauges also keep clear of icons LEFT of the clock (wireless charging etc.)
+K 14
+A 1
+    transform: Translate { x: statusBar_centerContent.gaugeShift + statusBar_centerContent.clockShift }
+K 5
+S 1
+A 3
+        // statusbar-icons-10p: hide by blanking the text, not visible:false,
+        // because the gauge readout is a child of this label
+        text: !statusBar_centerContent.sbiClock ? "" : AL2HMIBridge.globalSource.systemTimeAvailable ? FormattingUtils.formatClock(AL2HMIBridge.clockSource.hour, AL2HMIBridge.clockSource.minute) : "--:--"
+K 3
+A 82
+
+        // gauge readout sits to the LEFT of the clock, outside the Row's
+        // width. Each reading has a fixed-width slot sized for its widest
+        // value (right-aligned), so changing digits never move anything.
+        Row {
+            id: gaugeRow
+            objectName: "statusBarCenterContent_gaugeRow"
+            property var v: statusBar_centerContent.gaugeSmall ? HmiGui.DefaultLabelVariationLight : HmiGui.LargeLabelVariationLight
+            visible: statusBar_centerContent.gaugeVisible
+            anchors.right: parent.left
+            anchors.rightMargin: statusBar_centerContent.spacing
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 28
+            Item {
+                visible: statusBar_centerContent.gaugeT0 !== ""
+                width: gm0.implicitWidth
+                height: clockWidgetLabel.height
+                TextLabel {
+                    id: gm0
+                    opacity: 0
+                    text: statusBar_centerContent.gaugeM0
+                    variation: gaugeRow.v
+                }
+                TextLabel {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: statusBar_centerContent.gaugeT0
+                    variation: gaugeRow.v
+                    color: statusBar_centerContent.gaugeC0 !== "" ? statusBar_centerContent.gaugeC0 : UiTheme.palette.barFontColor
+                }
+            }
+            Item {
+                visible: statusBar_centerContent.gaugeT1 !== ""
+                width: gm1.implicitWidth
+                height: clockWidgetLabel.height
+                TextLabel {
+                    id: gm1
+                    opacity: 0
+                    text: statusBar_centerContent.gaugeM1
+                    variation: gaugeRow.v
+                }
+                TextLabel {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: statusBar_centerContent.gaugeT1
+                    variation: gaugeRow.v
+                    color: statusBar_centerContent.gaugeC1 !== "" ? statusBar_centerContent.gaugeC1 : UiTheme.palette.barFontColor
+                }
+            }
+            Item {
+                visible: statusBar_centerContent.gaugeT2 !== ""
+                width: gm2.implicitWidth
+                height: clockWidgetLabel.height
+                TextLabel {
+                    id: gm2
+                    opacity: 0
+                    text: statusBar_centerContent.gaugeM2
+                    variation: gaugeRow.v
+                }
+                TextLabel {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: statusBar_centerContent.gaugeT2
+                    variation: gaugeRow.v
+                    color: statusBar_centerContent.gaugeC2 !== "" ? statusBar_centerContent.gaugeC2 : UiTheme.palette.barFontColor
+                }
+            }
+        }
+
+        // v0.11: tap the gauge readout to open Gauge Dash (round dials) full-screen.
+        // A sibling of gaugeRow (not inside it: a Row ignores anchors).
+        MouseArea {
+            id: gaugeDashArea
+            property bool beepOnClick: true
+            anchors.fill: gaugeRow
+            anchors.margins: -8
+            enabled: gaugeRow.visible
+            onClicked: {
+                try { ViewController.buttonClicked(gaugeDashArea) } catch (e) { }
+                statusBar_centerContent.gOpenDash()
+            }
+        }
+K 5
+S 1
+A 1
+            enabled: statusBar_centerContent.sbiClock
+K 7
+A 479
+
+    // --- statusbar-icons-10p v1: show/hide status bar icons ---------------
+    // Settings: /fs/rwdata/statusbar-icons/config.json, written by
+    // customsettings/StatusBarIcons.qml. A key set to false hides that icon;
+    // anything else (or a missing/unreadable file) shows it, like stock.
+    // "on": false (Mod Manager switch) shows every icon.
+    // statusbar-icons-10p v1.6: "only during CarPlay / Android Auto" (config "projonly":true).
+    // Hide choices then apply only while a phone projection is on screen
+    // (same test Ford's Root.qml uses: projection domain 1, mode 1 = Android Auto, 2 = CarPlay).
+    property bool sbiProjOnly: false
+    readonly property bool sbiProjNow: {
+        try {
+            return ViewManager.activeDomain === 1
+                   && (AL2HMIBridge.projectionSource.projectionMode === 1 || AL2HMIBridge.projectionSource.projectionMode === 2)
+        } catch (e) { return false }
+    }
+    readonly property bool _sbiApply: !sbiProjOnly || sbiProjNow
+    property bool _sbiRawClock: true
+    readonly property bool sbiClock: _sbiRawClock || !_sbiApply
+    property bool _sbiRawTemp: true
+    readonly property bool sbiTemp: _sbiRawTemp || !_sbiApply
+    property string sbiClockPos: "center"     // left | center | right (only while gauges are hidden)
+    property var _sbiReq: null
+    function _sbiRead() {
+        try {
+            var x = new XMLHttpRequest();
+            statusBar_centerContent._sbiReq = x;
+            x.onreadystatechange = function() {
+                if (x.readyState !== XMLHttpRequest.DONE) return;
+                var c = null;
+                try { c = JSON.parse(x.responseText); } catch (e) { c = null; }
+                // "on": false (set from Mod Manager) = mod switched off: show everything
+                if (c && typeof c === "object" && c.on !== false) {
+                    statusBar_centerContent.sbiProjOnly = (c.projonly === true);
+                    statusBar_centerContent._sbiRawClock = (c.clock !== false);
+                    statusBar_centerContent._sbiRawTemp = (c.temp !== false);
+                    statusBar_centerContent.sbiClockPos = (c.clockpos === "left" || c.clockpos === "right") ? c.clockpos : "center";
+                    statusBar_centerContent._gPlaceClock();
+                } else {
+                    statusBar_centerContent.sbiProjOnly = false;
+                    statusBar_centerContent._sbiRawClock = true;
+                    statusBar_centerContent._sbiRawTemp = true;
+                    statusBar_centerContent.sbiClockPos = "center";
+                    statusBar_centerContent._gPlaceClock();
+                }
+            };
+            x.open("GET", "file:///fs/rwdata/statusbar-icons/config.json");
+            x.send();
+        } catch (e2) { }
+    }
+    Timer {
+        interval: 3000; running: true; repeat: true; triggeredOnStart: true
+        onTriggered: { statusBar_centerContent._sbiRead(); statusBar_centerContent._gPlaceClock() }
+    }
+    // --- end statusbar-icons-10p ------------------------------------------
+
+    // --- gauge-statusbar-10p v0.10: configurable gauge readout ------------
+    // Settings: /fs/rwdata/gauge/config.json, written by customsettings/Gauges.qml
+    //   {"on":true,"sel":["boost","eth","tft"],"boost":"psi","temp":"F","src":"file"}
+    // Data: "src":"file" (default) reads /fs/tmpfs/gauge.json;
+    //       "src":"box" reads http://192.168.4.1/data.json?sel=<ids> from the gauge box.
+    // Data keys: seq, boost_kpa (gauge), eth_pct, fuel_c, tft_c, ect_c, eot_c, iat2_c, batt_v
+    //   (legacy test keys "boost" in psi and "eth" also accepted).
+    // Hidden when off, nothing selected, engine not running, or "seq" stops
+    // changing for 3 s. Drawn left of the clock; the clock never moves.
+    readonly property bool _gaugeRunning: (AL2HMIBridge.globalSource.vehicleIgnitionStatus === AL2HMIBridge.GlobalSource.VehicleIgnitionStatus_Run)
+                                          || (AL2HMIBridge.globalSource.vehicleIgnitionStatus === AL2HMIBridge.GlobalSource.VehicleIgnitionStatus_Crank)
+    readonly property var _gOrder: ["boost", "eth", "fuel", "tft", "ect", "eot", "iat2", "batt"]
+    property bool gaugeOn: false
+    property var gaugeSel: []
+    property string gaugeBoostUnit: "psi"
+    property string gaugeTempUnit: "F"
+    property string gaugeSrc: "file"
+    property bool gaugeLive: false
+    property string gaugeText: ""
+    property string gaugeT0: ""
+    property string gaugeC0: ""
+    property string gaugeC1: ""
+    property string gaugeC2: ""
+    // warnings: {"boost":kPa,"fuel":°C,"tft":°C,"ect":°C,"eot":°C,"iat2":°C,"batt":V(low)}
+    property var gaugeWarn: ({})
+    property bool gaugeWarnOn: false
+    // session peaks: max of each temperature and boost, min battery; saved to
+    // /fs/rwdata/gauge/peaks.json (installer pre-creates it) so the Gauges page can show them
+    property var _gPeaks: ({})
+    property bool _gPeaksDirty: false
+    property int _gPeaksWriteTick: -100
+    property var _gPeaksReq: null
+    property var _gLastReset: undefined
+    readonly property bool gEngineOn: _gaugeRunning
+    onGEngineOnChanged: if (gEngineOn) _gResetPeaks()      // new drive = new session
+    // clock position shift (0 while gauges show: their own layout wins)
+    property real clockShift: 0
+    Behavior on clockShift { NumberAnimation { duration: 200 } }
+    property string gaugeT1: ""
+    property string gaugeT2: ""
+    property string gaugeM0: ""
+    property string gaugeM1: ""
+    property string gaugeM2: ""
+    property int gaugeCount: 0
+    readonly property bool gaugeVisible: gaugeOn && gaugeLive && gaugeCount > 0
+    // Layout: slide clock + temperature + gauges right just enough that the
+    // gauges clear the left edge, never closer than _gGap to the right-side
+    // status icons. If that is still not enough, use a smaller font.
+    property real gaugeShift: 0
+    property bool gaugeSmall: false
+    readonly property real _gEdge: 30
+    readonly property real _gGap: 30
+    Behavior on gaugeShift { NumberAnimation { duration: 200 } }
+    property var _gLastSeq: undefined
+    property int _gStale: 0
+    property int _gTicks: 0
+    property int _gReqTick: 0
+    property var _gReq: null
+    property var _gCfgReq: null
+
+    function _gSelOrdered() {
+        var out = []
+        for (var i = 0; i < _gOrder.length; i++)
+            if (gaugeSel.indexOf(_gOrder[i]) >= 0) out.push(_gOrder[i])
+        return out
+    }
+
+    function _gTemp(c) {
+        var v = gaugeTempUnit === "C" ? c : c * 9 / 5 + 32
+        return Math.round(v) + "°"
+    }
+
+    function _gFormat(id, d) {
+        var v
+        switch (id) {
+        case "boost":
+            if (typeof d.boost_kpa === "number") v = d.boost_kpa
+            else if (typeof d.boost === "number") v = d.boost * 6.89476
+            else return ""
+            if (gaugeBoostUnit === "bar") return (v >= 0 ? "+" : "") + (v / 100).toFixed(2) + " bar"
+            v = v / 6.89476
+            return (v >= 0 ? "+" : "") + v.toFixed(1) + " psi"
+        case "eth":
+            v = typeof d.eth_pct === "number" ? d.eth_pct : d.eth
+            return typeof v === "number" ? "E" + Math.round(v) : ""
+        case "fuel": return typeof d.fuel_c === "number" ? "Fuel " + _gTemp(d.fuel_c) : ""
+        case "tft":  return typeof d.tft_c === "number" ? "Trans " + _gTemp(d.tft_c) : ""
+        case "ect":  return typeof d.ect_c === "number" ? "Cool " + _gTemp(d.ect_c) : ""
+        case "eot":  return typeof d.eot_c === "number" ? "Oil " + _gTemp(d.eot_c) : ""
+        case "iat2": return typeof d.iat2_c === "number" ? "IAT " + _gTemp(d.iat2_c) : ""
+        case "batt": return typeof d.batt_v === "number" ? d.batt_v.toFixed(1) + "V" : ""
+        }
+        return ""
+    }
+
+    function _gTemplate(id) {
+        switch (id) {
+        case "boost": return gaugeBoostUnit === "bar" ? "+8.88 bar" : "+88.8 psi"
+        case "eth":  return "E88"
+        case "fuel": return "Fuel 888°"
+        case "tft":  return "Trans 888°"
+        case "ect":  return "Cool 888°"
+        case "eot":  return "Oil 888°"
+        case "iat2": return "IAT 888°"
+        case "batt": return "88.8V"
+        }
+        return ""
+    }
+
+    // raw value of a reading in base units (kPa, °C, V), or undefined
+    function _gRaw(id, d) {
+        switch (id) {
+        case "boost": return typeof d.boost_kpa === "number" ? d.boost_kpa : (typeof d.boost === "number" ? d.boost * 6.89476 : undefined)
+        case "fuel": return d.fuel_c
+        case "tft":  return d.tft_c
+        case "ect":  return d.ect_c
+        case "eot":  return d.eot_c
+        case "iat2": return d.iat2_c
+        case "batt": return d.batt_v
+        }
+        return undefined
+    }
+
+    // "" (normal), amber or red. Red = past the warning by 8 °C, 14 kPa (~2 psi) or 0.6 V.
+    function _gLevel(id, d) {
+        if (!gaugeWarnOn || !gaugeWarn) return ""
+        var w = gaugeWarn[id], v = _gRaw(id, d)
+        if (typeof w !== "number" || typeof v !== "number") return ""
+        if (id === "batt") {
+            if (v <= w - 0.6) return "#FF5252"
+            if (v <= w) return "#FFB300"
+            return ""
+        }
+        var red = id === "boost" ? 14 : 8
+        if (v >= w + red) return "#FF5252"
+        if (v >= w) return "#FFB300"
+        return ""
+    }
+
+    function _gTrackPeaks(d) {
+        var p = _gPeaks, changed = false
+        var maxKeys = ["fuel_c", "tft_c", "ect_c", "eot_c", "iat2_c"]
+        for (var i = 0; i < maxKeys.length; i++) {
+            var k = maxKeys[i]
+            if (typeof d[k] === "number" && (typeof p[k] !== "number" || d[k] > p[k])) { p[k] = d[k]; changed = true }
+        }
+        var b = _gRaw("boost", d)
+        if (typeof b === "number" && (typeof p.boost_kpa !== "number" || b > p.boost_kpa)) { p.boost_kpa = b; changed = true }
+        if (typeof d.batt_v === "number" && d.batt_v > 5 && (typeof p.batt_v_min !== "number" || d.batt_v < p.batt_v_min)) { p.batt_v_min = d.batt_v; changed = true }
+        if (changed) { _gPeaks = p; _gPeaksDirty = true }
+    }
+
+    function _gResetPeaks() {
+        _gPeaks = {}
+        _gPeaksDirty = true
+        _gPeaksWriteTick = -100
+        _gWritePeaks()
+    }
+
+    // at most one write every 5 s, and only when something changed
+    function _gWritePeaks() {
+        if (!_gPeaksDirty || _gTicks - _gPeaksWriteTick < 10) return
+        _gPeaksDirty = false
+        _gPeaksWriteTick = _gTicks
+        try {
+            var t = JSON.stringify(_gPeaks)
+            while (t.length < 256) t += " "          // a PUT may not shorten the file
+            var x = new XMLHttpRequest()
+            _gPeaksReq = x
+            x.open("PUT", "file:///fs/rwdata/gauge/peaks.json")
+            x.send(t)
+        } catch (e) { }
+    }
+
+    // v0.14: last time fresh data arrived; misses only hide the gauges after 5 s
+    property double _gGoodAt: 0
+    // noData: the reply was empty/unreadable or never came (forget the last seq so the
+    // next real reply counts as fresh); otherwise the box sent the same seq again.
+    function _gMiss(noData) {
+        if (Date.now() - _gGoodAt > 5000) {
+            gaugeLive = false
+            if (noData) _gLastSeq = undefined
+        }
+    }
+
+    function _gApply(raw) {
+        var d = null
+        if (raw && raw.length > 0) {
+            try { d = JSON.parse(raw) } catch (e2) { d = null }
+        }
+        if (!d) { _gMiss(true); return }
+        if (d.seq === _gLastSeq) {
+            _gStale++
+            _gMiss(false)
+            return
+        }
+        _gLastSeq = d.seq
+        _gStale = 0
+        _gGoodAt = Date.now()
+        var ids = _gSelOrdered()
+        var parts = [], tm = [], cols = []
+        for (var i = 0; i < ids.length; i++) {
+            var p = _gFormat(ids[i], d)
+            if (p !== "") { parts.push(p); tm.push(_gTemplate(ids[i])); cols.push(_gLevel(ids[i], d)) }
+        }
+        gaugeC0 = cols.length > 0 ? cols[0] : ""
+        gaugeC1 = cols.length > 1 ? cols[1] : ""
+        gaugeC2 = cols.length > 2 ? cols[2] : ""
+        _gTrackPeaks(d)
+        gaugeT0 = parts.length > 0 ? parts[0] : ""
+        gaugeT1 = parts.length > 1 ? parts[1] : ""
+        gaugeT2 = parts.length > 2 ? parts[2] : ""
+        gaugeM0 = tm.length > 0 ? tm[0] : ""
+        gaugeM1 = tm.length > 1 ? tm[1] : ""
+        gaugeM2 = tm.length > 2 ? tm[2] : ""
+        gaugeText = parts.join("   ")
+        gaugeCount = parts.length
+        gaugeLive = parts.length > 0
+    }
+
+    function _gReadConfig() {
+        try {
+            var xhr = new XMLHttpRequest()
+            _gCfgReq = xhr
+            xhr.onreadystatechange = function() {
+                if (xhr.readyState !== XMLHttpRequest.DONE) return
+                var c = null
+                try { c = JSON.parse(xhr.responseText) } catch (e) { c = null }
+                if (!c) { gaugeOn = false; return }
+                gaugeOn = !!c.on
+                var ns = (c.sel && c.sel.length !== undefined) ? c.sel.slice(0, 3) : []
+                if (ns.join(",") !== gaugeSel.join(",")) gaugeSmall = false
+                gaugeSel = ns
+                gaugeBoostUnit = c.boost === "bar" ? "bar" : "psi"
+                gaugeTempUnit = c.temp === "C" ? "C" : "F"
+                gaugeSrc = c.src === "box" ? "box" : "file"
+                gaugeWarn = (c.warn && typeof c.warn === "object") ? c.warn : ({})
+                gaugeWarnOn = (c.warnOn === true)      // off until turned on from the Gauges page
+                // the Gauges page sets peakReset to a new number to clear the peaks
+                if (c.peakReset !== undefined && _gLastReset !== undefined && c.peakReset !== _gLastReset) _gResetPeaks()
+                _gLastReset = (c.peakReset !== undefined) ? c.peakReset : null
+            }
+            xhr.open("GET", "file:///fs/rwdata/gauge/config.json")
+            xhr.send()
+        } catch (e) { gaugeOn = false }
+    }
+
+    function _gTop() {
+        var p = statusBar_centerContent
+        while (p.parent) p = p.parent
+        return p
+    }
+
+    function _gLayout() {
+        if (!gaugeVisible) { gaugeShift = 0; gaugeSmall = false; return }
+        clockShift = 0
+        var top = _gTop()
+        var row = statusBar_centerContent.parent
+        var view = row ? row.parent : null
+        // left edge of the clock without our shift
+        var clockX = statusBar_centerContent.mapToItem(top, 0, 0).x - gShiftNow()
+        var gaugeLeft = clockX - spacing - gaugeRow.width
+        var contentRight = clockX + clockWidgetLabel.width +
+                (outsideTemperatureLabel.visible ? spacing + outsideTemperatureLabel.width : 0)
+        // nearest visible status-bar icon to the right of the clock, checking
+        // every icon in every slot row (icons can live in more than one row)
+        var limit = top.width
+        var leftLimit = 0
+        var clockRight = clockX + clockWidgetLabel.width
+        function consider(it) {
+            if (!it || !it.visible || it.width <= 0 || it.height <= 0) return
+            var ix = it.mapToItem(top, 0, 0).x
+            if (ix > clockRight && ix < limit) limit = ix
+            // v0.13: icons left of the clock (wireless charging, alerts, back button)
+            if (ix + it.width <= clockX && ix + it.width > leftLimit) leftLimit = ix + it.width
+        }
+        if (view) {
+            for (var i = 0; i < view.children.length; i++) {
+                var c = view.children[i]
+                if (c === row || !c.visible) continue
+                var kids = c.children
+                if (kids && kids.length > 0) {
+                    for (var k = 0; k < kids.length; k++) consider(kids[k])
+                } else if (c.width <= view.width * 0.6) {
+                    consider(c)
+                }
+            }
+        }
+        var maxShift = Math.max(0, limit - _gGap - contentRight)
+        var need = Math.max(0, Math.max(_gEdge, leftLimit > 0 ? leftLimit + _gGap : 0) - gaugeLeft)
+        if (need > maxShift && !gaugeSmall) { gaugeSmall = true; return }   // re-measure next tick
+        var target = Math.min(need, maxShift)
+        if (Math.abs(target - gaugeShift) > 4) gaugeShift = target   // ignore jitter
+    }
+
+    // Clock position (left / center / right), used only while gauges are hidden.
+    // Slides clock + temp toward the chosen side until 30 px from the nearest
+    // status icon (or the screen edge), using the same icon scan as _gLayout.
+    function _gPlaceClock() {
+        if (gaugeVisible || sbiClockPos === "center") { if (clockShift !== 0) clockShift = 0; return }
+        var top = _gTop()
+        var row = statusBar_centerContent.parent
+        var view = row ? row.parent : null
+        var left = statusBar_centerContent.mapToItem(top, 0, 0).x - gShiftNow()
+        var right = left + clockWidgetLabel.width +
+                (outsideTemperatureLabel.visible ? spacing + outsideTemperatureLabel.width : 0)
+        var leftLimit = 0, rightLimit = top.width
+        function consider(it) {
+            if (!it || !it.visible || it.width <= 0 || it.height <= 0) return
+            var ix = it.mapToItem(top, 0, 0).x
+            if (ix + it.width <= left && ix + it.width > leftLimit) leftLimit = ix + it.width
+            if (ix >= right && ix < rightLimit) rightLimit = ix
+        }
+        if (view) {
+            for (var i = 0; i < view.children.length; i++) {
+                var c = view.children[i]
+                if (c === row || !c.visible) continue
+                var kids = c.children
+                if (kids && kids.length > 0) {
+                    for (var k = 0; k < kids.length; k++) consider(kids[k])
+                } else if (c.width <= view.width * 0.6) {
+                    consider(c)
+                }
+            }
+        }
+        var target = sbiClockPos === "left" ? Math.min(0, leftLimit + _gGap - left)
+                                            : Math.max(0, rightLimit - _gGap - right)
+        if (Math.abs(target - clockShift) > 4) clockShift = target
+    }
+
+    // --- v0.11: Gauge Dash overlay -----------------------------------------
+    // Drawn over the screen below the status bar, as a child of the top item.
+    // It closes on its Close button and whenever the HMI changes domain
+    // (another screen, the reverse camera, calm screen), so Ford's own screens
+    // always win. Geometry of each open is written to dash-debug.txt.
+    property var gDash: null
+    readonly property var gDomain: ViewManager.activeDomain
+    onGDomainChanged: gCloseDash()
+    property var _gDbgReq: null
+    function _gDebug(o) {
+        try {
+            var t = JSON.stringify(o)
+            while (t.length < 256) t += " "
+            var x = new XMLHttpRequest()
+            _gDbgReq = x
+            x.open("PUT", "file:///fs/rwdata/gauge/dash-debug.txt")
+            x.send(t)
+        } catch (e) { }
+    }
+    function gOpenDash() {
+        if (gDash) return
+        var top = _gTop()
+        var row = statusBar_centerContent.parent
+        var bar = (row && row.parent) ? row.parent : (row ? row : statusBar_centerContent)
+        var bottom = Math.round(bar.mapToItem(top, 0, bar.height).y)
+        var info = { top: [Math.round(top.width), Math.round(top.height)], bar: Math.round(bar.height), bottom: bottom, domain: gDomain }
+        if (top.height - bottom < 600) { info.result = "no room"; _gDebug(info); return }
+        var c = Qt.createComponent("file:///fs/mp/fordhmi/qml/hmisettings/customsettings/GaugeDash.qml")
+        if (c.status !== Component.Ready) { info.result = "load " + c.status + " " + c.errorString(); _gDebug(info); return }
+        var o = c.createObject(top, { overlay: true, x: 0, y: bottom, width: top.width, height: top.height - bottom, z: 100000 })
+        if (!o) { info.result = "create failed"; _gDebug(info); return }
+        o.closeRequested.connect(statusBar_centerContent.gCloseDash)
+        gDash = o
+        info.result = "open"
+        _gDebug(info)
+    }
+    function gCloseDash() {
+        if (!gDash) return
+        var o = gDash
+        gDash = null
+        try { o.shutdown() } catch (e) { }
+        o.visible = false
+        o.destroy(100)
+    }
+
+    function gShiftNow() {
+        var t = statusBar_centerContent.transform
+        return (t && t.length > 0) ? t[0].x : 0
+    }
+
+    function _gPoll() {
+        _gTicks++
+        _gLayout()
+        _gWritePeaks()
+        if (_gTicks % 4 === 1) _gReadConfig()        // settings every 2 s
+        if (!gaugeOn || gaugeSel.length === 0) { gaugeLive = false; return }
+        if (_gReq !== null) {
+            if (_gTicks - _gReqTick < 4) return       // allow 2 s per request
+            try { _gReq.abort() } catch (ea) {}
+            _gReq = null
+            _gMiss(true)
+        }
+        try {
+            var xhr = new XMLHttpRequest()
+            _gReq = xhr
+            _gReqTick = _gTicks
+            xhr.onreadystatechange = function() {
+                if (xhr.readyState === XMLHttpRequest.DONE) {
+                    if (_gReq !== xhr) return
+                    var t = xhr.responseText
+                    _gReq = null
+                    _gApply(t)
+                }
+            }
+            if (gaugeSrc === "box")
+                xhr.open("GET", "http://192.168.4.1/data.json?sel=" + _gSelOrdered().join(","))
+            else
+                xhr.open("GET", "file:///fs/tmpfs/gauge.json")
+            xhr.send()
+        } catch (e) {
+            _gReq = null
+            _gMiss(true)
+        }
+    }
+
+    Timer {
+        interval: 500
+        repeat: true
+        running: statusBar_centerContent._gaugeRunning && statusBar_centerContent.visible
+        onTriggered: statusBar_centerContent._gPoll()
+        onRunningChanged: if (!running) { statusBar_centerContent.gaugeLive = false; statusBar_centerContent._gLayout() }
+    }
+
+K 3
+S 1
+A 2
+        visible: statusBar_centerContent.sbiTemp
+                 && AL2HMIBridge.climateSource.outsideAirTemperatureAvailable
+K 10
+E

@@ -71,7 +71,8 @@ window.SITE = {
         "Session peaks (max boost and temps, min battery)",
         "Full-screen Gauge Dash with 270° dials",
         "Gives way to the reverse camera, popups and 911 screens",
-        "On/off toggle in Mod Manager"
+        "On/off toggle in Mod Manager",
+        "Works with or without Status Bar Icons"
       ],
       requires: ["custom-settings", "gauge-box"],
       // needsBox: "required" = won't show anything without the box;
@@ -125,8 +126,8 @@ window.SITE = {
         "Built-in self-test"
       ],
       requires: ["custom-settings"],
-      notes: [],
-      images: [],
+      notes: ["Install Mod Manager before the Mods button, so the button gets its on/off switch."],
+      images: [{ src: "images/mod-manager.jpg", caption: "Mod Manager: every mod's status, with on/off switches" }],
       tagPrefix: "mod-manager-v",
       asset: "\\.zip$"
     },
