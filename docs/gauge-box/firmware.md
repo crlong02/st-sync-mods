@@ -4,6 +4,8 @@
 
 > **Never connect the board to the truck with the factory demo firmware.** It transmits CAN test frames.
 
+Open source under [GPL-3.0](../../firmware/gauge-box/LICENSE). Source: [firmware/gauge-box](../../firmware/gauge-box).
+
 ## Download
 Get the latest `gauge-box` release from [Releases](https://github.com/crlong02/st-sync-mods/releases?q=gauge-box-v). It contains the firmware binary for the ESP32-CAN-X2.
 

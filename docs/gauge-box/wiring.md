@@ -64,7 +64,8 @@ The sensor's signal is a 12 V-tolerant open-collector output. This circuit pulls
                             └── 1N4729A zener (band toward GPIO47) ── GND (SV2-16)
 ```
 
-- Build it on a small piece of perfboard. It fits on top of the ESP32 module, between the header rows.
+- **Easiest:** order the [flex input board](../../hardware/flex-input-pcb) (20 × 14 mm, three through-hole parts). Its pads are labelled IN, 3V3, OUT and GND.
+- Or build it on a small piece of perfboard. Either fits on top of the ESP32 module, between the header rows.
 - Meter checks before connecting: 3.3 V lead to GPIO lead ≈ 4.7 kΩ; input to GPIO ≈ 1 kΩ; zener ≈ 0.7 V with the meter's + on GND.
 - **Bench test:** jumper the input to SV1-8 (GPIO21). The firmware puts a 100 Hz test signal there, which should read E50.
 

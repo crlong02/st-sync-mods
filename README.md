@@ -44,4 +44,6 @@ These mods run on the FMods jailbreak and follow its installer conventions. Than
 Not affiliated with or endorsed by Ford Motor Company. These mods change your vehicle's infotainment software and the gauge box connects to the vehicle's CAN bus. Use at your own risk. A dealer SYNC update or recall reflash may replace modified files.
 
 ## License
-Code is under the [MIT License](LICENSE). Documentation and images are under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- **Gauge box firmware and the flex input board** ([firmware/gauge-box](firmware/gauge-box), [hardware/flex-input-pcb](hardware/flex-input-pcb)): [GPL-3.0](firmware/gauge-box/LICENSE). Build, change or sell boxes, as long as you share your changes under the same license.
+- **SYNC mods and the website:** [MIT](LICENSE).
+- **Documentation and images:** [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).

@@ -8,3 +8,6 @@ mod-backup/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Gerber zip for PCB ordering is committed on purpose
+!hardware/**/*-gerbers.zip

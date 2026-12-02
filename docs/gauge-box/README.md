@@ -4,6 +4,8 @@ The ST Gauge Box is a small ESP32 board that sits behind the lower dash. It read
 
 **It only reads data. It doesn't change your tune.**
 
+Firmware and board are open source under GPL-3.0: build your own, change it, or build them for friends.
+
 > **Status: beta.** Built and running on one 2021 Explorer ST. Expect rough edges and please report what you find.
 
 ## Safety first
@@ -24,7 +26,7 @@ The ST Gauge Box is a small ESP32 board that sits behind the lower dash. It read
 | OBD2 male 16-pin open pigtail | About 12–18 in of run plus a service loop |
 | OBD2 Y-splitter | Box on one leg, FORScan on the other |
 | Add-a-circuit fuse tap + 1 A fuse | Feeds the box and sensor only when the truck is on |
-| 1 kΩ and 4.7 kΩ resistors, 1N4729A (3.6 V) zener, small perfboard | Flex input circuit |
+| [Flex input board](../../hardware/flex-input-pcb) + 1 kΩ, 4.7 kΩ resistors and a 1N4729A (3.6 V) zener | Order the board from any PCB maker for a few dollars, or build the circuit on perfboard |
 | Heat shrink, Tesa tape, M3 heat-set inserts and M3 × 6–8 mm screws | |
 
 ### Tools
@@ -33,7 +35,7 @@ The ST Gauge Box is a small ESP32 board that sits behind the lower dash. It read
 ## Steps
 1. **Install the flex-fuel sensor.** Follow the sensor kit's instructions. Plug in the sensor pigtail before buttoning up; reach behind the cowl is tight. Prime by cycling the key several times without starting and check for leaks.
 2. **Run the sensor wires** through the firewall. The hood-release cable grommet on the driver side works. Don't drill blind.
-3. **Build the flex input circuit** on a scrap of perfboard. See [wiring](wiring.md).
+3. **Build the flex input board.** Order the [flex input PCB](../../hardware/flex-input-pcb) and solder the three parts, or build the same circuit on perfboard. See [wiring](wiring.md).
 4. **Prepare the board:** solder headers, cut TERM1, and check for bridges with a meter.
 5. **Flash the firmware.** See [firmware](firmware.md).
 6. **Bench test:** jumper the circuit's input to the test-signal pin. You should read E50 at 100 Hz on the box's web page.

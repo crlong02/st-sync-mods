@@ -190,7 +190,8 @@ window.SITE = {
         "Boost, ethanol %, fuel temp, trans, coolant, oil, IAT2, battery",
         "Flex-fuel sensor input (ethanol and fuel temperature)",
         "Own Wi-Fi access point for SYNC, with a status web page",
-        "Printable enclosure (STL + 3MF)"
+        "Printable enclosure (STL + 3MF)",
+        "Open source: firmware and board under GPL-3.0"
       ],
       requires: [],
       notes: [
@@ -203,7 +204,7 @@ window.SITE = {
         "Continental flex-fuel sensor + hose kit",
         "Flex sensor pigtail",
         "OBD2 splitter and 16-pin pigtail",
-        "Flex input circuit on perfboard (schematic included)",
+        "Flex input board (order online for a few dollars) or perfboard",
         "3D-printed enclosure"
       ],
       images: [],
@@ -213,7 +214,9 @@ window.SITE = {
         { label: "Build guide", link: "docs/gauge-box/README.md" },
         { label: "Wiring diagram", link: "docs/gauge-box/wiring.md" },
         { label: "Flashing the firmware", link: "docs/gauge-box/firmware.md" },
-        { label: "Enclosure (STL / 3MF)", link: "docs/gauge-box/enclosure.md" }
+        { label: "Enclosure (STL / 3MF)", link: "docs/gauge-box/enclosure.md" },
+        { label: "Flex input board (order a PCB)", link: "hardware/flex-input-pcb/README.md" },
+        { label: "Firmware source (GPL-3.0)", link: "firmware/gauge-box" }
       ],
       tagPrefix: "gauge-box-v",
       asset: "\\.zip$"

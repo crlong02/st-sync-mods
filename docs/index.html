@@ -380,7 +380,7 @@
     </div></section>`;
   }
 
-  function docHref(l){ if (/^https?:/.test(l)) return l; return DEMO ? "#" : `${repoUrl}/blob/main/${String(l).replace(/^\/+/,"")}`; }
+  function docHref(l){ if (/^https?:/.test(l)) return l; return DEMO ? "#" : `${repoUrl}/${/\.[a-z0-9]+$/i.test(l) ? "blob" : "tree"}/main/${String(l).replace(/^\/+/,"")}`; }
   function docsBlock(m){
     if (!m.docs || !m.docs.length) return "";
     return `<div class="docs"><h3>Documentation</h3>${m.docs.map((d,i)=>`<a class="${i===0?"btn btn-doc":"doclink"}" href="${esc(docHref(d.link))}" target="_blank" rel="noopener">${i===0?icon("book"):""}${esc(d.label)}${i===0?"":" →"}</a>`).join("")}</div>`;
