@@ -10,13 +10,9 @@
 #include <Arduino.h>
 #include "driver/twai.h"
 
-// Copy these two values from the gauge box firmware's CAN1 settings.
-// The build stops here until they are filled in.
-#define CAN_TX_PIN  -1
-#define CAN_RX_PIN  -1
-#if CAN_TX_PIN < 0 || CAN_RX_PIN < 0
-#error "Set CAN_TX_PIN and CAN_RX_PIN from the gauge box firmware"
-#endif
+// ESP32-CAN-X2 CAN1 (built-in TWAI)
+#define CAN_TX_PIN  7
+#define CAN_RX_PIN  6
 
 static const uint32_t REPORT_MS = 5000;
 static const int MAX_IDS = 64;
