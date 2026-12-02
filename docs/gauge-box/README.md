@@ -82,6 +82,12 @@ The sensor's signal swings to 12 V. This circuit pulls it up to 3.3 V and clamps
 
 Then solder the leads to the header pins (low on the pins, so the enclosure still fits) and fix the board on top of the ESP32 module between the header rows. A felt or foam pad underneath (as in the photo) plus a dab of hot glue works.
 
+**Strain-relieve every lead.** A solder joint on a header pin can't take a pull, and the sensor lead gets tugged every time the box is plugged in or moved. Ours pulled off on its first drive.
+- Use **22 AWG stranded** wire (silicone insulation is ideal). Very thick or solid wire is stiff and passes every tug straight to the joint.
+- Tin the pin and the wire first, solder low on the pin, and leave no stray strands near the next pin.
+- **Tack each lead down about 1 cm from its joint** with a dab of hot glue or a wrap of tape, so a pull lands on the glue, not the solder.
+- The sensor lead should leave the box through the X1 opening with the pigtail, with a little slack inside.
+
 ### 1.3 Flash the firmware
 Follow [firmware](firmware.md). In short: Arduino IDE, ESP32 board package, board **AutosportLabs ESP32-CAN-X2**, *USB CDC On Boot: Enabled*, copy `secrets.example.h` to `secrets.h` and **set your own Wi-Fi password**, then upload.
 
@@ -224,7 +230,7 @@ If 6↔14 reads about 40 Ω, the board's TERM1 trace probably isn't cut.
 ## Troubleshooting
 | Symptom | Likely cause |
 |---|---|
-| Ethanol reads nothing / `live:false` | Sensor pigtail wired by colour, not by the Vcc / middle-ground / Vout pinout. Check the 12 V and ground at the sensor plug |
+| Ethanol reads nothing / `live:false` | A flex circuit lead has pulled off its header pin (check the sensor-input lead reads about 1.0 kΩ to the GPIO lead), or the sensor pigtail is wired by colour, not by the Vcc / middle-ground / Vout pinout. Check 12 V and ground at the sensor plug |
 | PCM not answering in the truck | CAN H/L swapped, splitter leg not plugged in, or TERM1 not cut |
 | Box stays on with the truck off | Fuse tap on an always-on slot, or OBD pin 16 used by mistake |
 | No `STGauge` network | No 12 V at X1: check the fuse tap orientation and the 1 A fuse |
