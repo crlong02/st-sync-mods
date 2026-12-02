@@ -208,7 +208,7 @@ window.SITE = {
         "Flex input board (order online for a few dollars) or perfboard",
         "3D-printed enclosure"
       ],
-      images: [],
+      images: [{ src: "images/gauge-box-build.jpg", caption: "ESP32-CAN-X2 with the flex input perfboard, and the printed enclosure with heat-set inserts" }],
       // Documentation links. A path is read as a file in the GitHub repo;
       // a full https:// URL is used as is. The first one is the main button.
       docs: [

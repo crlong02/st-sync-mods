@@ -6,6 +6,8 @@ The ST Gauge Box is a small ESP32 board that sits behind the lower dash. It read
 
 Firmware and board are open source under GPL-3.0: build your own, change it, or build them for friends.
 
+![The gauge box: ESP32-CAN-X2 with the flex input perfboard, and the printed enclosure](../images/gauge-box-build.jpg)
+
 > **Status: beta.** Built and running on one 2021 Explorer ST. Expect rough edges and please report what you find.
 
 **On this page:** [Safety](#safety-first) · [Parts](#what-you-need) · [Part 1: bench build](#part-1-bench-build) · [Part 2: flex sensor](#part-2-install-the-flex-fuel-sensor) · [Part 3: cabin wiring](#part-3-cabin-wiring) · [Part 4: checks and power-up](#part-4-checks-before-and-after-power-up) · [Part 5: SYNC](#part-5-close-up-and-connect-sync) · [Troubleshooting](#troubleshooting)
@@ -67,7 +69,7 @@ The sensor's signal swings to 12 V. This circuit pulls it up to 3.3 V and clamps
 | GPIO (yellow on ours) | T1 | SV1-9 (GPIO47) |
 | 3.3 V (red on ours) | Y4 | SV2-12 (3.3 V) |
 | GND (gray on ours) | Y6 | SV2-16 (GND) |
-| Sensor input (orange on ours) | Y2 | Flex sensor Vout, through a Dupont plug |
+| Sensor input (orange on ours) | Y2 | Flex sensor Vout, through a disconnect |
 
 **Meter it before you connect anything:**
 | Between | Expect |
@@ -78,7 +80,7 @@ The sensor's signal swings to 12 V. This circuit pulls it up to 3.3 V and clamps
 | 3.3 V lead ↔ GND | Open |
 | Diode test, + on GND, − on GPIO | ≈ 0.7 V (open when reversed) |
 
-Then solder the leads to the header pins (low on the pins, so the enclosure still fits) and fix the board on top of the ESP32 module between the header rows. Tape on its underside plus a dab of hot glue works.
+Then solder the leads to the header pins (low on the pins, so the enclosure still fits) and fix the board on top of the ESP32 module between the header rows. A felt or foam pad underneath (as in the photo) plus a dab of hot glue works.
 
 ### 1.3 Flash the firmware
 Follow [firmware](firmware.md). In short: Arduino IDE, ESP32 board package, board **AutosportLabs ESP32-CAN-X2**, *USB CDC On Boot: Enabled*, copy `secrets.example.h` to `secrets.h` and **set your own Wi-Fi password**, then upload.
@@ -175,7 +177,7 @@ OBD pin 4 + OBD pin 5 + X1 GND + sensor GND (middle pin). Solder, heat shrink. T
 3. **Twist CAN High and Low together** for the whole run (about one twist per inch) and keep the CAN branch short, about a foot.
 
 ### 3.6 Connect the flex signal
-Sensor Vout → the flex circuit's sensor input lead. A Dupont plug at the box makes the box removable.
+Sensor Vout → the flex circuit's sensor input lead. Put a disconnect at the box (ours is an insulated spade connector; a Dupont plug works too) so the box can come out without cutting wires.
 
 ### 3.7 Tape off everything else
 Fold back and tape every unused OBD pigtail wire individually, **including pin 16**, so nothing can short. Ours had 11 unused wires besides pin 16.
