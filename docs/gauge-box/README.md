@@ -6,7 +6,7 @@ The ST Gauge Box is a small ESP32 board that sits behind the lower dash. It read
 
 Firmware and board are open source under GPL-3.0: build your own, change it, or build them for friends.
 
-![The gauge box: ESP32-CAN-X2 with the flex input perfboard, and the printed enclosure](../images/gauge-box-build.jpg)
+![The gauge box: ESP32-CAN-X2 with the flex input perfboard, and an earlier version of the printed enclosure](../images/gauge-box-build.jpg)
 
 > **Status: beta.** Built and running on one 2021 Explorer ST. Expect rough edges and please report what you find.
 
