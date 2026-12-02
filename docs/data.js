@@ -7,7 +7,7 @@
  * The first asset whose name matches `asset` (a regular expression) becomes
  * the download button. Pre-releases are skipped unless `allowPrerelease: true`.
  *
- * Screenshots: put image files in /images and list them in `images`.
+ * Screenshots: put image files in /images and list them in `images`. Set `noImages: true` to hide the gallery (no placeholders).
  * Portrait SYNC screenshots look best around 3:4 or taller.
  *
  * Gauge box dependency: set `needsBox` to "required" or "partial" and write a
@@ -240,6 +240,7 @@ window.SITE = {
       requires: [],
       notes: [],
       images: [],
+      noImages: true,   // no screenshots for this one: hides the gallery and its placeholders
       tagPrefix: "toolkit-v",
       asset: "toolkit.*\\.zip$"
     }

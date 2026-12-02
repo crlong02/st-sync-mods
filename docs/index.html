@@ -389,6 +389,7 @@
   function kofiBtn(){ return `<a class="btn btn-kofi" href="${esc(kofiConfigured?S.kofi:"#")}" target="_blank" rel="noopener">${icon("cup")}Support on Ko-fi</a>`; }
 
   function shots(m){
+    if (m.noImages) return "";
     if (m.images && m.images.length)
       return m.images.map((im,i)=>`<button class="shot" data-shot="${i}"><img src="${esc(im.src)}" alt="${esc(im.caption||m.name)}" loading="lazy"></button>`).join("");
     return [0,1,2].map(()=>`<div class="shot ph"><div class="scr"><i></i><b><span>${icon("image")}<br>Screenshot<br>coming soon</span></b></div></div>`).join("");
@@ -419,7 +420,7 @@
           <p class="sum">${esc(m.summary)}</p>
           ${boxCallout(m,true)}
           ${m.docs&&m.docs.length?`<p style="margin:-6px 0 22px"><a class="btn btn-doc" style="display:inline-flex" href="${esc(docHref(m.docs[0].link))}" target="_blank" rel="noopener">${icon("book")}Read the ${esc(m.docs[0].label.toLowerCase())}</a></p>`:""}
-          <div class="gallery">${shots(m)}</div>
+          ${m.noImages?"":`<div class="gallery">${shots(m)}</div>`}
           <h2>What it does</h2>
           <div class="prose">${(m.description||[]).map(p=>`<p>${esc(p)}</p>`).join("")}</div>
           ${m.features&&m.features.length?`<h2>Features</h2><ul class="feat">${m.features.map(f=>`<li>${esc(f)}</li>`).join("")}</ul>`:""}
