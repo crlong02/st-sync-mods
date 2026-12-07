@@ -33,7 +33,7 @@ Each mod in `data.js` has a `tagPrefix`. When you make a GitHub Release, give it
 | Mod Manager | `mod-manager-v6.5` | `mod-manager-10p-v6.5-usb.zip` |
 | Mods button | `menubar-mods-v1.3` | `menubar-mods-10p-v1.3-usb.zip` |
 | Custom Settings | `custom-settings-v3` | `custom-settings-10p-v3-usb.zip` |
-| ST Gauge Box | `gauge-box-v0.7.3` | `st-gauge-box-v0.7.3.zip` (firmware, wiring, parts list, STLs) |
+| ST Gauge Box | `gauge-box-v0.7.5` | `st-gauge-box-v0.7.5.zip` (firmware, wiring, parts list, STLs) |
 | Backup & Restore | `toolkit-v1.0` | `st-sync-toolkit-v1.0.zip` |
 
 The site picks the newest **published** release per prefix (drafts and pre-releases are skipped) and makes its first `.zip` the Download button. The release's description shows as release notes on the mod's page. To publish a new version you only make a new release; the site doesn't need editing.

@@ -185,15 +185,14 @@ window.SITE = {
       summary: "ESP32 box that reads the PCM over CAN and a flex-fuel sensor, and feeds SYNC over Wi-Fi.",
       description: [
         "A small ESP32-CAN-X2 box that plugs into the OBD2 port through a splitter. It reads boost and temperatures from the PCM and ethanol content and fuel temperature from a Continental flex-fuel sensor, then serves them to SYNC over its own 2.4 GHz access point. No subscription, no phone app.",
-        "Monitoring only: it reads data and does not change your tune.",
-        "The firmware is temporarily unpublished while we fix a Wi-Fi issue where SYNC drops off the box after start-up. The build guide, wiring, flex board and enclosure are all here, so you can build the hardware now."
+        "The download has the firmware, the wiring diagram, the parts list and the 3D-printed enclosure. Monitoring only: it reads data and does not change your tune."
       ],
       features: [
         "Boost, ethanol %, fuel temp, trans, coolant, oil, IAT2, battery",
         "Flex-fuel sensor input (ethanol and fuel temperature)",
         "Own Wi-Fi access point for SYNC, with a status web page",
         "Printable enclosure (STL)",
-        "Open source under GPL-3.0 (firmware returning soon)"
+        "Open source: firmware and board under GPL-3.0"
       ],
       requires: [],
       notes: [
@@ -217,7 +216,8 @@ window.SITE = {
         { label: "Wiring diagram", link: "docs/gauge-box/wiring.md" },
         { label: "Flashing the firmware", link: "docs/gauge-box/firmware.md" },
         { label: "Enclosure (STL)", link: "docs/gauge-box/enclosure.md" },
-        { label: "Flex input board (order a PCB)", link: "hardware/flex-input-pcb/README.md" }
+        { label: "Flex input board (order a PCB)", link: "hardware/flex-input-pcb/README.md" },
+        { label: "Firmware source (GPL-3.0)", link: "firmware/gauge-box" }
       ],
       tagPrefix: "gauge-box-v",
       asset: "\\.zip$"
