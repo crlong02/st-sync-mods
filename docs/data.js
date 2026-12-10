@@ -79,7 +79,9 @@ window.SITE = {
       //           "partial"  = works without it, but some features need it.
       needsBox: "required",
       boxNote: "All readings come from the ST Gauge Box over Wi-Fi. Without the box the status-bar readout stays hidden and Gauge Dash shows \"Waiting for data\".",
-      notes: [],
+      notes: [
+        "Known issue, being worked on: after a cold start (truck parked overnight), SYNC sometimes takes several minutes to reconnect to the box's Wi-Fi, so the gauges don't appear. Workaround: while stopped, open Settings > Wi-Fi > View Available Networks; SYNC connects within a few seconds. A fix is in testing."
+      ],
       images: [{ src: "images/gauges-android-auto.jpg", caption: "Status-bar gauges stay up with Android Auto (map and music blurred)" }, { src: "images/gauge-dash.jpg", caption: "Gauge Dash: round dials with warning zones (shown waiting for data)" }, { src: "images/gauges-picker.jpg", caption: "Pick up to 3 readings for the status bar" }, { src: "images/gauges-dash-setup.jpg", caption: "Choose and order the Gauge Dash dials" }, { src: "images/gauges-warnings.jpg", caption: "Warning levels and session peaks" }],
       tagPrefix: "gauges-v",
       asset: "\\.zip$"
@@ -196,6 +198,7 @@ window.SITE = {
       ],
       requires: [],
       notes: [
+        "Known issue, being worked on: after a cold start (truck parked overnight), SYNC sometimes takes several minutes to reconnect to the box's Wi-Fi, so the gauges don't appear. Workaround: while stopped, open Settings > Wi-Fi > View Available Networks; SYNC connects within a few seconds. A fix is in testing.",
         "Unplug the box before any FORScan module programming; it transmits on the CAN bus.",
         "Relieve fuel pressure before opening fuel-line quick disconnects.",
         "Twist the CAN High and Low wires together for the run to the box."

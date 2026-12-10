@@ -242,6 +242,8 @@ If 6↔14 reads about 40 Ω, the board's TERM1 trace probably isn't cut.
 4. Install the [Gauges](../../README.md) mod and set its source to the box on the Gauges page.
 5. SYNC can take a couple of minutes after start-up to join the box's network. The gauges appear once it does.
 
+> **Known issue (being worked on):** after a cold start, when the truck has been parked overnight, SYNC sometimes doesn't reconnect to `STGauge` for several minutes. SYNC wakes up before the box has power, fails to find the network, and then waits a long time before trying again. **Workaround:** while stopped, open **Settings → Wi-Fi → View Available Networks**; SYNC finds `STGauge` and connects within a few seconds. A fix that does this automatically is in testing.
+
 ---
 
 ## Troubleshooting
@@ -253,6 +255,7 @@ If 6↔14 reads about 40 Ω, the board's TERM1 trace probably isn't cut.
 | No `STGauge` network | No 12 V at X1: check the fuse tap orientation and the 1 A fuse |
 | FORScan acts strangely | The box is polling. Pull its fuse first |
 | SYNC gauges show nothing at first | Give SYNC a couple of minutes after start-up to join the network |
+| Gauges missing after the truck sat overnight | Known issue, being worked on: SYNC gave up on `STGauge` before the box powered up. While stopped, open Settings → Wi-Fi → View Available Networks and it connects in a few seconds |
 
 ## Getting help
 Open an [issue](https://github.com/crlong02/st-sync-mods/issues) with a photo of your wiring and a screenshot of the box's status page.
