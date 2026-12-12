@@ -1,8 +1,11 @@
-CHG1 af530c1368962f5c436cf32fa7102f811b258f2d82e93018b90c6495ac61ffc6 de51ffe1faae26e66ae7a6e8ff37d4530c825925d9398d9db6c22d12530d36f3
+CHG1 af530c1368962f5c436cf32fa7102f811b258f2d82e93018b90c6495ac61ffc6 28807a38495a48a47af1fd5580f2556e598066b1bdbc29f8c6bae5c4841c14c5
 K 10
-A 4
+A 7
 
-// gauge-statusbar-10p v0.14 (v0.13 + rides out short data dropouts: keeps the last
+// gauge-statusbar-10p v0.15: wakes SYNC's Wi-Fi when it gave up on the gauge box after a
+// cold start (see "v0.15: Wi-Fi" below), and the gauges go back to the large font when
+// they fit again (v0.14 stayed small after being shown on a crowded screen).
+// v0.14 (v0.13 + rides out short data dropouts: keeps the last
 // readings for up to 5 s of slow, empty or repeated replies before hiding)
 // v0.13: gauges also keep clear of icons LEFT of the clock (wireless charging etc.)
 K 14
@@ -103,7 +106,7 @@ S 1
 A 1
             enabled: statusBar_centerContent.sbiClock
 K 7
-A 479
+A 667
 
     // --- statusbar-icons-10p v1: show/hide status bar icons ---------------
     // Settings: /fs/rwdata/statusbar-icons/config.json, written by
@@ -210,6 +213,7 @@ A 479
     // status icons. If that is still not enough, use a smaller font.
     property real gaugeShift: 0
     property bool gaugeSmall: false
+    property real _gLargeW: 0          // v0.15: row width in the large font, noted when we went small
     readonly property real _gEdge: 30
     readonly property real _gGap: 30
     Behavior on gaugeShift { NumberAnimation { duration: 200 } }
@@ -396,6 +400,7 @@ A 479
                 gaugeBoostUnit = c.boost === "bar" ? "bar" : "psi"
                 gaugeTempUnit = c.temp === "C" ? "C" : "F"
                 gaugeSrc = c.src === "box" ? "box" : "file"
+                gaugeWifiFix = (c.wifiFix === false || c.wifiFix === "off") ? "off" : (c.wifiFix === "quiet" ? "quiet" : "auto")
                 gaugeWarn = (c.warn && typeof c.warn === "object") ? c.warn : ({})
                 gaugeWarnOn = (c.warnOn === true)      // off until turned on from the Gauges page
                 // the Gauges page sets peakReset to a new number to clear the peaks
@@ -450,7 +455,12 @@ A 479
         }
         var maxShift = Math.max(0, limit - _gGap - contentRight)
         var need = Math.max(0, Math.max(_gEdge, leftLimit > 0 ? leftLimit + _gGap : 0) - gaugeLeft)
-        if (need > maxShift && !gaugeSmall) { gaugeSmall = true; return }   // re-measure next tick
+        if (need > maxShift && !gaugeSmall) { _gLargeW = gaugeRow.width; gaugeSmall = true; return }   // re-measure next tick
+        // v0.15: back to the large font once it fits again (20 px to spare, so it can't flip back and forth)
+        if (gaugeSmall && _gLargeW > gaugeRow.width) {
+            var needL = Math.max(0, Math.max(_gEdge, leftLimit > 0 ? leftLimit + _gGap : 0) - (gaugeLeft - (_gLargeW - gaugeRow.width)))
+            if (needL + 20 <= maxShift) { gaugeSmall = false; return }   // re-measure next tick
+        }
         var target = Math.min(need, maxShift)
         if (Math.abs(target - gaugeShift) > 4) gaugeShift = target   // ignore jitter
     }
@@ -544,6 +554,7 @@ A 479
         _gTicks++
         _gLayout()
         _gWritePeaks()
+        if (_gTicks % 2 === 0) _wTick()             // v0.15: Wi-Fi check every 1 s
         if (_gTicks % 4 === 1) _gReadConfig()        // settings every 2 s
         if (!gaugeOn || gaugeSel.length === 0) { gaugeLive = false; return }
         if (_gReq !== null) {
@@ -574,6 +585,186 @@ A 479
             _gMiss(true)
         }
     }
+
+    // --- v0.15: Wi-Fi: wake SYNC when it gave up on the gauge box ------------
+    // On a cold start SYNC can wake before the box (box on a switched fuse), fail to join
+    // STGauge and then not retry for minutes. While the gauges use the box ("src":"box"),
+    // Wi-Fi is on and no box data has arrived since the engine started, this tries, in order:
+    //   20 s: join STGauge if SYNC's own network list has it (no screen change), twice, 15 s apart
+    //   60 s: Wi-Fi off and back on (makes SYNC search again)
+    //  100 s: Ford's network search for 2 s, then cancel it; if that opened Ford's Wi-Fi
+    //         screen, go back (up to 3 steps) to where you were
+    // It never runs while SYNC is connecting, when Wi-Fi is switched off, or once data arrives,
+    // and runs once per engine start. config.json "wifiFix": "quiet" = no search step,
+    // "off" (or false) = never. What it did: /fs/rwdata/gauge/wifi-debug.txt.
+    property string gaugeWifiFix: "auto"
+    property double _wStart: 0       // first check after the engine started
+    property int _wStage: 0          // 0 join, 1 off/on, 2 search, 3 stop search, 9 done
+    property double _wNext: 0
+    property int _wJoins: 0
+    property bool _wTurnOn: false
+    property int _wOnTries: 0
+    property int _wBackLeft: 0
+    property var _wDomBefore: undefined
+    property var _wLines: []
+    property var _wLogReq: null
+    on_GaugeRunningChanged: if (_gaugeRunning) _wReset()
+    function _wReset() {
+        _wStart = 0; _wStage = 0; _wNext = 0; _wJoins = 0
+        _wBackLeft = 0; _wDomBefore = undefined
+        // a Wi-Fi off/on left half done is finished first (_wTurnOn stays)
+    }
+    Item {
+        visible: false; width: 0; height: 0
+        // SYNC's own Wi-Fi list (the rows of View Available Networks)
+        Repeater {
+            id: wNets
+            model: AL2HMIBridge.wifiSource.sortedNetworkData
+            delegate: Item {
+                property string ssid: SSIDName
+                property var a: [SSIDName, SignalStrength, SecurityType, ConnectionType, NetworkName,
+                                 SecurityString, HasStoredPassword, HasStoredNetworkInfo, MACAddress, HiddenStatus]
+            }
+        }
+    }
+    function _wOn() {
+        try { return AL2HMIBridge.wifiSource.wifiStatus === AL2HMIBridge.WifiSource.WifiOn } catch (e) { return false }
+    }
+    function _wConn() {
+        try {
+            var c = AL2HMIBridge.wifiSource.connectionStatus
+            if (c === AL2HMIBridge.WifiSource.WifiConnected) return "connected"
+            if (c === AL2HMIBridge.WifiSource.WifiConnecting) return "connecting"
+            if (c === AL2HMIBridge.WifiSource.WifiFailure) return "failure"
+            return "status " + c
+        } catch (e) { return "?" }
+    }
+    function _wJoined() {
+        try { return _wConn() === "connected" && AL2HMIBridge.wifiSource.connectedNetwork === "STGauge" } catch (e) { return false }
+    }
+    function _wFind() {
+        for (var i = 0; i < wNets.count; i++) {
+            var o = wNets.itemAt(i)
+            if (o && o.ssid === "STGauge") return o
+        }
+        return null
+    }
+    function _wState() {
+        var net = ""
+        try { net = AL2HMIBridge.wifiSource.connectedNetwork } catch (e) { }
+        return "wifi " + (_wOn() ? "on" : "off") + ", " + _wConn() + (net ? " " + net : "") +
+               ", list " + wNets.count + (_wFind() ? " with STGauge" : "") + ", screen " + ViewManager.activeDomain
+    }
+    function _wNote(s) {
+        var secs = _wStart > 0 ? Math.round((Date.now() - _wStart) / 1000) : 0
+        var l = _wLines.slice(0)
+        l.push("+" + secs + "s " + s)
+        var t = ""
+        while (l.length > 0) {
+            t = new Date().toISOString() + " gauges v0.15\n" + l.join("\n") + "\n"
+            if (t.length <= 2000) break
+            l.shift()
+        }
+        _wLines = l
+        while (t.length < 2048) t += " "
+        try {
+            var x = new XMLHttpRequest()
+            _wLogReq = x
+            x.open("PUT", "file:///fs/rwdata/gauge/wifi-debug.txt")
+            x.send(t)
+        } catch (e) { }
+    }
+    function _wTick() {
+        var now = Date.now()
+        // the start state is written with the first step (no file write on a normal start)
+        if (_wStart === 0) { _wStart = now; _wLines = ["+0s engine on: " + _wState()] }
+        // finish a Wi-Fi off/on: switch it back on (retry every 3 s, up to 10 times)
+        if (_wTurnOn) {
+            if (_wOn()) { _wTurnOn = false; _wNext = now + 30000; _wNote("Wi-Fi back on: " + _wState()) }
+            else if (now >= _wNext) {
+                if (_wOnTries >= 10) { _wTurnOn = false; _wNote("could not switch Wi-Fi back on") }
+                else {
+                    _wOnTries++
+                    try { _hmiSettings.controller.sendWifiEnabled(AL2HMIBridge.WifiSource.WifiOn) } catch (e) { _wNote("Wi-Fi on failed: " + e) }
+                    _wNext = now + 3000
+                }
+            }
+            return
+        }
+        // after the search: leave Ford's Wi-Fi screen if the search opened it
+        if (_wBackLeft > 0) {
+            if (now < _wNext) return
+            _wBackLeft--
+            _wNext = now + 1000
+            var dom = ViewManager.activeDomain
+            if (dom === HmiGui.SettingsDomain && _wDomBefore !== HmiGui.SettingsDomain) {
+                try { _hmiSettings.controller.back(); _wNote("back() on screen " + dom) } catch (e) { _wNote("back() failed: " + e); _wBackLeft = 0 }
+            } else {
+                _wNote("screen " + dom + " (was " + _wDomBefore + "), " + _wState())
+                _wBackLeft = 0
+            }
+            return
+        }
+        if (_wStage === 9) return
+        // the search runs 2 s, then is cancelled (even if SYNC joined meanwhile)
+        if (_wStage === 3) {
+            if (now < _wNext) return
+            try { _hmiSettings.controller.stopWifiListUpdate() } catch (e) { }
+            _wNote("search stopped: " + _wState())
+            _wStage = 9
+            _wBackLeft = 3
+            _wNext = now + 1000
+            return
+        }
+        if (gaugeWifiFix === "off" || gaugeSrc !== "box" || !gaugeOn) return
+        if (_gGoodAt >= _wStart || _wJoined()) {
+            if (_wStage > 0 || _wJoins > 0) _wNote("box connected: " + _wState())
+            _wStage = 9
+            return
+        }
+        if (!_wOn() || _wConn() === "connecting" || now < _wNext) return
+        var age = now - _wStart
+        if (_wStage === 0) {
+            if (age < 20000) return
+            var g = _wFind()
+            if (g) {
+                _wJoins++
+                try {
+                    AL2HMIBridge.wifiSource.hiddenNetworkPassword = ""
+                    var a = g.a
+                    _hmiSettings.controller.selectCurrentNetwork(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9])
+                    _hmiSettings.controller.connectToNetwork()
+                    _wNote("join STGauge #" + _wJoins + " (saved password " + a[6] + "): " + _wState())
+                } catch (e) { _wNote("join failed: " + e) }
+                _wNext = now + 15000
+                if (_wJoins >= 2) _wStage = 1
+            } else if (age >= 40000) {
+                _wNote("STGauge not in SYNC's list: " + _wState())
+                _wStage = 1
+            }
+            return
+        }
+        if (_wStage === 1) {
+            if (age < 60000) return
+            _wStage = 2
+            _wTurnOn = true
+            _wOnTries = 0
+            _wNext = now + 3000
+            try { _hmiSettings.controller.sendWifiEnabled(AL2HMIBridge.WifiSource.WifiOff); _wNote("Wi-Fi off (back on in 3 s): " + _wState()) }
+            catch (e) { _wTurnOn = false; _wNote("Wi-Fi off failed: " + e) }
+            return
+        }
+        if (_wStage === 2) {
+            if (age < 100000) return
+            if (gaugeWifiFix === "quiet") { _wNote("gave up (quiet mode): " + _wState()); _wStage = 9; return }
+            _wDomBefore = ViewManager.activeDomain
+            try { _hmiSettings.controller.refreshWifiNetworks(); _wNote("search started: " + _wState()) }
+            catch (e) { _wNote("search failed: " + e); _wStage = 9; return }
+            _wStage = 3
+            _wNext = now + 2000
+        }
+    }
+    // --- end v0.15 Wi-Fi -------------------------------------------------------
 
     Timer {
         interval: 500

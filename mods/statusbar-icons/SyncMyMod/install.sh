@@ -1,5 +1,5 @@
 #!/bin/sh
-# statusbar-icons-10p v1.7.2: show/hide status bar icons on the 10" portrait screen.
+# statusbar-icons-10p v1.7.3: show/hide status bar icons on the 10" portrait screen.
 # v1.7: "Wireless charging" switch (Ford's left-slot StatusBarAlert.qml) and gauges v0.13
 #       (gauges keep clear of icons left of the clock). Mod Manager status.sh -> v6.3.
 # v1.7.1: clock file = gauges v0.14 (rides out data dropouts up to 5 s instead of
@@ -10,6 +10,8 @@
 #       factory backup can no longer be rebuilt from the stick (no stock copies).
 #       The clock file is shared with the Gauges mod (same version on both sticks).
 #       Mod Manager status.sh -> v6.5.
+# v1.7.3: clock file = gauges v0.15 (Wi-Fi wake-up after a cold start, large font comes
+#       back when it fits). Mod Manager status.sh -> v6.6.
 #   Right side  hmihome/+10inchP/StatusbarPassengerContent.qml   (location, Wi-Fi, 911)
 #   Title bar   imports/Hmi/Ford/PhoneStatusIcons.qml             (911 next to phone icons)
 #   Center      hmihome/+10inchP/StatusbarCenterContent.qml       (clock, outside temp)
@@ -55,7 +57,7 @@ ALERT_STOCK=4e83f7d82b34dea13cf0cc085bf17666bb123b9bcf73461a1359160b7d83c920
 ALERT_MOD=c28fa71bacd77e6a0427f47f729f0f9964a58023c9a8f37ddc71f3ea5350e257
 CENTER_STOCK=af530c1368962f5c436cf32fa7102f811b258f2d82e93018b90c6495ac61ffc6
 CENTER_V08=8583f34c7628b88b59b9540f1f325cb0f45b6513a0968014c198894945955123
-CENTER_MOD=de51ffe1faae26e66ae7a6e8ff37d4530c825925d9398d9db6c22d12530d36f3      # gauges v0.14 (v0.13 + 5 s dropout grace)
+CENTER_MOD=28807a38495a48a47af1fd5580f2556e598066b1bdbc29f8c6bae5c4841c14c5      # gauges v0.15 (v0.14 + Wi-Fi wake-up, font fix)
 # newer gauges versions that already include this mod's clock switches: left as they are
 CENTER_NEWER=""
 PAGE_SHA=9a6d49e019b17c5eb9fae5528c72fb12a063d787278b68866663055ebb2a736f
@@ -63,7 +65,7 @@ PAGE_SHA=9a6d49e019b17c5eb9fae5528c72fb12a063d787278b68866663055ebb2a736f
 PASS_OLDS="c9ce9249599bb9b585b556fe291a7f4e2d986683bba3af71c0ecb2cd6bb6d553 29ddc8f79c55b18fd0486183ac014ef1f0fa17a7aa4b46282513f75e92830528 113e0d6fc91d9bf8ba46971cd9a2a1a8af93a8ccaa1b923cf26adca3d2a4e98f"
 PHONE_OLDS="e0670ce9d846b325592cb7038368657164ca424cd4611353d3dcecb834f1772b 6183ec6a957b2b3caaf0af776426c7227af973d0af8cf8ada1d2cc5664cc2872 3d37eb163b17c610aed67ed96c079f30286714b6041a22e55e0090032fd7a242"
 # gauges v0.9-early, v0.9: upgradable
-CENTER_OLDS="319a79d4952fedcf848085040a5db10a5f7234288fb360c3904475f7645017ff e51f0d93fe4cb7fb8ad6367511c3985780de0936405077fbba8ba18979d9285e 38c8d688b61c2919055741ceb2778834a31107a9d913cc0d780689ff19b518fe a4a27388cad71f24681abaa1c3b2bef6aa8f9fa23acc0d08a87f0bb0b2aac362 14b683d43681016ca9fa7c13bb9ae74c21a25e5f22cfa9ff013abdd8e98594c4 124a0e08edac77cf4008c8228fa8894ef157af20299db782dc5b42996a27002e"
+CENTER_OLDS="de51ffe1faae26e66ae7a6e8ff37d4530c825925d9398d9db6c22d12530d36f3 319a79d4952fedcf848085040a5db10a5f7234288fb360c3904475f7645017ff e51f0d93fe4cb7fb8ad6367511c3985780de0936405077fbba8ba18979d9285e 38c8d688b61c2919055741ceb2778834a31107a9d913cc0d780689ff19b518fe a4a27388cad71f24681abaa1c3b2bef6aa8f9fa23acc0d08a87f0bb0b2aac362 14b683d43681016ca9fa7c13bb9ae74c21a25e5f22cfa9ff013abdd8e98594c4 124a0e08edac77cf4008c8228fa8894ef157af20299db782dc5b42996a27002e"
 PAGE_OLDS="eb539041c2d0a6859e229889ddc401b8230a77fac25bbc1b0742fad2c2c2c351 86f48e30e74b04bd15df44406e7d59a53d24f8750cf84ead66bc0fb8062b0613 b4c923463d9e6a9ac93af8968dd4f7d3acb0ad0352ef6a752378f91c103cbfee b136e7e384a4256e270a0badb5cb3b6f648fd6df8b1bb4c0d91edaaafaeaf66e 8cb89e7e6093930c7105066c2f3932ac8a8137ed23c0040e9d17357387c4ddcd 5bc7f9299c05cf416593efdb0bfc1b4e3fa958609f801c62743c0ca3d29841ad 9e73b9c9d58673f2deb86e3d2c6d61ceffeb868c37d34cf1cf5626ede4cfa5b1 e9e64411d8745bd1cbd2454255171452f9de9cba1e8831f280f74edc3ff8f1af"
 
 LOG="$USB/statusbar-icons-10p.log"
@@ -342,16 +344,16 @@ RW=1
 
 say "PROGRESS 50"
 if [ "$ACTION" = INSTALL ]; then
-    # Mod Manager's status script: v6 to v6.4 -> v6.5
+    # Mod Manager's status script: v6 to v6.5 -> v6.6
     # so it recognises the new clock file
     MMS=/fs/rwdata/modmanager/status.sh
     MCUR=$(sha "$MMS" 2>/dev/null)
     case "$MCUR" in
-        e33d2560e4c3b0bd6ba8d8c7e5c560fae5cd7f1582c25047ddf4a0b1611c29b4|073748f55a899342fd9b0e692a7e58f50a197073e0335eb5c1d9b108d611b541|9ece0dab05b5ddaf3ce3316d7174e573789b366f409fac8ff3c53cab40c3ca86|dcce910affaff590cb9dc2670dfaa5b4be7becac6918c0478e79c7236bd11c7f|09a19ebca18c41dcbfc968c47cda6f70b9ccf8aef4775d51978127218685efbd|9ff49ffb89e7709dbf6f7b86cef1f9fe26fc961b5ab974bfbee6cb97e1324172)
+        e33d2560e4c3b0bd6ba8d8c7e5c560fae5cd7f1582c25047ddf4a0b1611c29b4|073748f55a899342fd9b0e692a7e58f50a197073e0335eb5c1d9b108d611b541|9ece0dab05b5ddaf3ce3316d7174e573789b366f409fac8ff3c53cab40c3ca86|dcce910affaff590cb9dc2670dfaa5b4be7becac6918c0478e79c7236bd11c7f|09a19ebca18c41dcbfc968c47cda6f70b9ccf8aef4775d51978127218685efbd|9ff49ffb89e7709dbf6f7b86cef1f9fe26fc961b5ab974bfbee6cb97e1324172|22c94c138823abb917eca7fb91fbcdd4bb4e8fa5873f8c46d03af648869d459c)
             cp "$MMS" "$MMS.old" && cp "$PKG/status.sh" "$MMS.tmp" && chmod 755 "$MMS.tmp" && mv -f "$MMS.tmp" "$MMS" &&
-                [ "$(sha "$MMS")" = "22c94c138823abb917eca7fb91fbcdd4bb4e8fa5873f8c46d03af648869d459c" ] && rm -f "$MMS.old" && echo "updated Mod Manager status.sh to v6.5" ||
+                [ "$(sha "$MMS")" = "5721137243566795f02cc594ed3a3a1743d152ef6b1c5b6413a00f9237dfeb3d" ] && rm -f "$MMS.old" && echo "updated Mod Manager status.sh to v6.6" ||
                 { [ -f "$MMS.old" ] && mv -f "$MMS.old" "$MMS"; rm -f "$MMS.tmp"; echo "WARNING: Mod Manager status.sh not updated"; } ;;
-        22c94c138823abb917eca7fb91fbcdd4bb4e8fa5873f8c46d03af648869d459c) echo "Mod Manager status.sh already v6.5" ;;
+        5721137243566795f02cc594ed3a3a1743d152ef6b1c5b6413a00f9237dfeb3d) echo "Mod Manager status.sh already v6.6" ;;
         *) echo "Mod Manager status.sh left alone (${MCUR:-missing})" ;;
     esac
     [ "$CPAGE" = "$PAGE_SHA" ] || put "$PKG/StatusBarIcons.qml" "$PAGE" "$PAGE_SHA"

@@ -1,5 +1,6 @@
-restore-mods v2
+restore-mods v2.1
 
+v2.1: also puts back Mod Manager status script v6.6.
 v2: knows the Mods button and wireless-charging backups, and Mod Manager
 status scripts up to v6.5.
 

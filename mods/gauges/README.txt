@@ -1,4 +1,19 @@
-gauges-10p v0.14 - Gauges for the 10" portrait SYNC 3
+gauges-10p v0.15 - Gauges for the 10" portrait SYNC 3
+
+v0.15: after a cold start SYNC sometimes gives up on the gauge box (it wakes
+before the box has power) and doesn't retry for minutes. While the gauges use
+the box and no data has come in since the engine started, the status bar now:
+  20 s  joins STGauge if it's in SYNC's own network list (nothing on screen)
+  60 s  switches Wi-Fi off and back on
+ 100 s  runs Ford's network search for 2 s and cancels it; if that opened
+        Ford's Wi-Fi screen, it steps back to where you were
+It stops as soon as data arrives, never runs while Wi-Fi is switched off or
+SYNC is connecting, and runs once per engine start. What it did is written to
+/fs/rwdata/gauge/wifi-debug.txt. To skip the search step add "wifiFix":"quiet"
+to /fs/rwdata/gauge/config.json; "wifiFix":"off" turns it off.
+Also: the readout goes back to the large font when it fits again (v0.14 could
+stay small after being shown on a crowded screen). Updates Mod Manager to
+status v6.6. Same clock file as Status Bar Icons v1.7.3.
 
 v0.14: the clock file is now the same one Status Bar Icons v1.7.1 installs
 (gauges keep clear of icons left of the clock; readings ride out data dropouts

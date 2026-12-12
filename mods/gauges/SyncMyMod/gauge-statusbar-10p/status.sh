@@ -1,5 +1,5 @@
 #!/bin/sh
-# Mod Manager v6.5 status collector (v6.5: Gauges and Status Bar Icons share the clock file, so the Gauges row also needs the Gauges page) (read-only). Called from the Mod Manager page
+# Mod Manager v6.6 status collector (v6.6: knows gauges v0.15; v6.5: Gauges and Status Bar Icons share the clock file, so the Gauges row also needs the Gauges page) (read-only). Called from the Mod Manager page
 # through FMods qml2shell:  sh /fs/rwdata/modmanager/status.sh <token>
 # Writes /fs/tmpfs/modmanager.txt as lines:  section|label|value|state[|switch-id|settings-file]
 # (switch-id + settings-file: the page shows a live on/off toggle on that row).
@@ -102,6 +102,7 @@ switchedoff() { [ -f "$1" ] && grep '"on" *: *false' "$1" >/dev/null 2>&1; }
 # Gauges: the clock file (v0.9 adds the Status Bar Icons clock/temp switches)
 cur=$(sha "$QML/hmihome/+10inchP/StatusbarCenterContent.qml")
 case "$cur" in
+    28807a38495a48a47af1fd5580f2556e598066b1bdbc29f8c6bae5c4841c14c5) gv="Installed (v0.15)"; gs=ok ;;
     de51ffe1faae26e66ae7a6e8ff37d4530c825925d9398d9db6c22d12530d36f3) gv="Installed (v0.14)"; gs=ok ;;
     319a79d4952fedcf848085040a5db10a5f7234288fb360c3904475f7645017ff) gv="Installed (v0.13)"; gs=ok ;;
     e51f0d93fe4cb7fb8ad6367511c3985780de0936405077fbba8ba18979d9285e) gv="Installed (v0.12)"; gs=ok ;;

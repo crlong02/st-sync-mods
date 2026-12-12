@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 crlong02 and contributors. See LICENSE.
 /*
- * ST Gauge Box - firmware v0.7.5 (ESP32-CAN-X2 Rev D)
+ * ST Gauge Box - firmware v0.7.6 (ESP32-CAN-X2 Rev D)
+ * v0.7.6: Wi-Fi diagnostics, nothing else changed. The box remembers devices
+ *       that joined STGauge before (SYNC, your phone; up to 6, kept in flash
+ *       across power cycles) and always keeps them in sys.wifi_probes, marked
+ *       with "*", so SYNC's searches after a cold start are no longer pushed
+ *       out by passing phones. New sys.wifi_known lists the remembered devices.
  * v0.7.5: Wi-Fi drop diagnostics, nothing else changed. Each drop in
  *       sys.wifi_log now carries the 802.11 reason code ("drop ..9f:b0:de r8"),
  *       so the log shows whether SYNC left (e.g. r3/r8) or the box dropped it
@@ -73,6 +78,7 @@
 #include "esp_system.h"
 #include "esp_wifi.h"
 #include "esp_idf_version.h"                       // v0.7.5: ESP_IDF_VERSION for the drop reason
+#include <Preferences.h>                            // v0.7.6: remembered devices in flash (NVS)
 
 static const char* AP_SSID = "STGauge";
 // Wi-Fi password lives in secrets.h (not in git). Copy secrets.example.h to
@@ -145,8 +151,43 @@ static void wifiNote(char kind, const uint8_t* mac, uint8_t ip, uint8_t reason =
   if (mac) { e.mac[0] = mac[3]; e.mac[1] = mac[4]; e.mac[2] = mac[5]; } else { e.mac[0] = e.mac[1] = e.mac[2] = 0; }
   wifiLogN++;
 }
+// v0.7.6: devices that joined before (most recent first), saved in flash when a new one joins
+static uint8_t knownMac[6][6];
+static volatile uint8_t knownN = 0;
+static volatile bool knownDirty = false;
+static Preferences prefs;
+static bool isKnown(const uint8_t* mac) {
+  for (uint8_t i = 0; i < knownN; i++) if (memcmp(knownMac[i], mac, 6) == 0) return true;
+  return false;
+}
+// Joins move a device to the front (most recent first), so the device left out longest drops
+// off when a 7th joins. Only a NEW device is saved to flash (a re-join reorders in RAM only).
+static void knownAdd(const uint8_t* mac) {             // runs in the Wi-Fi event task
+  int at = -1;
+  for (uint8_t i = 0; i < knownN; i++) if (memcmp(knownMac[i], mac, 6) == 0) { at = i; break; }
+  uint8_t n = at >= 0 ? knownN : (knownN < 6 ? knownN + 1 : 6);
+  int from = at >= 0 ? at : n - 1;
+  for (int i = from; i > 0; i--) memcpy(knownMac[i], knownMac[i - 1], 6);
+  memcpy(knownMac[0], mac, 6);
+  knownN = n;
+  if (at < 0) knownDirty = true;                       // saved from loop(), not from the event task
+}
+static void knownLoad() {
+  uint8_t b[37] = {0};
+  if (prefs.getBytes("known", b, sizeof(b)) == sizeof(b) && b[0] <= 6) {
+    memcpy(knownMac, b + 1, 36);
+    knownN = b[0];
+  }
+}
+static void knownSave() {
+  uint8_t b[37] = {0};
+  b[0] = knownN;
+  memcpy(b + 1, knownMac, 36);
+  prefs.putBytes("known", b, sizeof(b));
+}
 // v0.7.4: devices searching for the AP (probe requests), up to 8, and when the AP came up
-struct ProbeDev { uint8_t mac[3]; uint32_t firstMs, lastMs, n; int8_t rssi; };
+// v0.7.6: known = joined before; known devices are never pushed out of the table
+struct ProbeDev { uint8_t mac[3]; uint32_t firstMs, lastMs, n; int8_t rssi; bool known; };
 static ProbeDev probes[8];
 static volatile uint8_t probeN = 0;
 static volatile uint32_t probeOther = 0;           // probes from devices past the first 8
@@ -156,25 +197,35 @@ static void probeNote(const uint8_t* mac, int rssi) {
   for (uint8_t i = 0; i < probeN; i++) {
     ProbeDev& d = probes[i];
     if (d.mac[0] == mac[3] && d.mac[1] == mac[4] && d.mac[2] == mac[5]) {
-      d.lastMs = now; d.n++; if (rssi > d.rssi) d.rssi = rssi; return;
+      d.lastMs = now; d.n++; if (rssi > d.rssi) d.rssi = rssi;
+      if (!d.known) d.known = isKnown(mac);
+      return;
     }
   }
+  bool known = isKnown(mac);
   uint8_t slot = probeN;
   if (probeN >= 8) {
-    // full (busy parking lot): reuse the entry seen least, so a new device (SYNC) still gets logged
-    slot = 0;
-    for (uint8_t i = 1; i < 8; i++)
-      if (probes[i].n < probes[slot].n || (probes[i].n == probes[slot].n && probes[i].lastMs < probes[slot].lastMs)) slot = i;
+    // full (busy parking lot): reuse the unknown entry seen least; known devices are never replaced
+    int s = -1;
+    for (uint8_t i = 0; i < 8; i++) {
+      if (probes[i].known) continue;
+      if (s < 0 || probes[i].n < probes[s].n || (probes[i].n == probes[s].n && probes[i].lastMs < probes[s].lastMs)) s = i;
+    }
     probeOther++;
-    if (probes[slot].n > 3) return;                  // all regulars: keep them
+    if (s < 0) return;                               // all 8 are known devices
+    if (!known && probes[s].n > 3) return;           // all regulars: keep them (a known device always gets in)
+    slot = (uint8_t)s;
   }
   ProbeDev& d = probes[slot];
   d.mac[0] = mac[3]; d.mac[1] = mac[4]; d.mac[2] = mac[5];
-  d.firstMs = d.lastMs = now; d.n = 1; d.rssi = rssi;
+  d.firstMs = d.lastMs = now; d.n = 1; d.rssi = rssi; d.known = known;
   if (probeN < 8) probeN++;
 }
 static void onWifi(WiFiEvent_t ev, WiFiEventInfo_t info) {
-  if (ev == ARDUINO_EVENT_WIFI_AP_STACONNECTED) { wifiJoins++; wifiNote('J', info.wifi_ap_staconnected.mac, 0); }
+  if (ev == ARDUINO_EVENT_WIFI_AP_STACONNECTED) {
+    wifiJoins++; wifiNote('J', info.wifi_ap_staconnected.mac, 0);
+    knownAdd(info.wifi_ap_staconnected.mac);           // v0.7.6
+  }
   else if (ev == ARDUINO_EVENT_WIFI_AP_STADISCONNECTED) {
     uint8_t why = 0;
 #if defined(ESP_IDF_VERSION) && ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 1, 1)
@@ -217,17 +268,29 @@ static String staNowJson() {
   return s + "]";
 }
 // v0.7.4: "..aa:bb:cc 31-150s x40 -45dBm" = first and last probe as box uptime, count, best signal
+// v0.7.6: "..aa:bb:cc*" = a device that joined before
 static String probeJson() {
   String s = "[";
   uint8_t n = probeN;
   for (uint8_t i = 0; i < n; i++) {
     const ProbeDev& d = probes[i];
     char b[72];
-    snprintf(b, sizeof(b), "%s\"..%02x:%02x:%02x %lu-%lus x%lu %ddBm\"", i ? "," : "", d.mac[0], d.mac[1], d.mac[2],
-             (unsigned long)(d.firstMs / 1000), (unsigned long)(d.lastMs / 1000), (unsigned long)d.n, (int)d.rssi);
+    snprintf(b, sizeof(b), "%s\"..%02x:%02x:%02x%s %lu-%lus x%lu %ddBm\"", i ? "," : "", d.mac[0], d.mac[1], d.mac[2],
+             d.known ? "*" : "", (unsigned long)(d.firstMs / 1000), (unsigned long)(d.lastMs / 1000), (unsigned long)d.n, (int)d.rssi);
     s += b;
   }
   if (probeOther) s += String(n ? "," : "") + "\"" + String(probeOther) + " others dropped\"";
+  return s + "]";
+}
+// v0.7.6: remembered devices, most recent first
+static String knownJson() {
+  String s = "[";
+  uint8_t n = knownN;
+  for (uint8_t i = 0; i < n; i++) {
+    char b[20];
+    snprintf(b, sizeof(b), "%s\"..%02x:%02x:%02x\"", i ? "," : "", knownMac[i][3], knownMac[i][4], knownMac[i][5]);
+    s += b;
+  }
   return s + "]";
 }
 
@@ -670,7 +733,7 @@ String jsonData(bool slim = false) {
        ",\"wifi_joins\":" + String(wifiJoins) + ",\"wifi_drops\":" + String(wifiDrops) +
        ",\"wifi_log\":" + wifiLogJson(now) + ",\"wifi_now\":" + staNowJson() +
        ",\"ap_up_s\":" + (apUpMs ? String(apUpMs / 1000.0f, 1) : String("null")) +
-       ",\"wifi_probes\":" + probeJson() + "}";
+       ",\"wifi_probes\":" + probeJson() + ",\"wifi_known\":" + knownJson() + "}";
   j += ",\"obd\":{\"pcm_alive\":" + String((lastReplyMs && now - lastReplyMs < 3000) ? "true" : "false") +
        ",\"rpm\":" + num(rpm, 0) + ",\"map_kpa\":" + num(mapKpa, 0) + ",\"baro_kpa\":" + num(baroKpa, 0) +
        ",\"iat_c\":" + num(iatC, 0) + ",\"ect_c\":" + num(ectC, 0) +
@@ -820,7 +883,7 @@ document.getElementById('f').textContent=F(d.fuel_c);
 document.getElementById('v').textContent=d.obd.batt_v===null?'--':d.obd.batt_v.toFixed(1)+' V';
 document.getElementById('q').textContent=P(d.obd.tcbp_psi)+' / '+P(d.obd.boost_req_psi)+' psi';
 document.getElementById('c').textContent=(d.obd.pcm_alive?'PCM answering':'PCM not answering')+' - '+d.can.replies+' replies, '+d.can.timeouts+' timeouts, '+d.can.bus_err+' bus errors';
-const s=d.sys||{};document.getElementById('l').textContent='SYNC last asked '+(s.sync_ago_s===null?'never':s.sync_ago_s+' s ago')+' ('+s.sync_reqs+' requests) - '+s.stations+' Wi-Fi devices - data '+(s.seq_age_s===null?'none':s.seq_age_s+' s old')+' - heap '+s.heap+' (min '+s.min_heap+') - reset '+s.reset+' - up '+d.uptime_s+' s - SYNC longest gap '+s.sync_gap_max_s+' s, slow '+s.sync_slow+', slowest reply '+s.reply_ms_max+' ms - Wi-Fi joins '+s.wifi_joins+', drops '+s.wifi_drops+(s.wifi_log&&s.wifi_log.length?' ('+s.wifi_log.slice().reverse().join(', ')+')':'')+' - connected now: '+(s.wifi_now&&s.wifi_now.length?s.wifi_now.join(', '):'none')+' - AP up at '+s.ap_up_s+' s - searching: '+(s.wifi_probes&&s.wifi_probes.length?s.wifi_probes.join(', '):'none');
+const s=d.sys||{};document.getElementById('l').textContent='SYNC last asked '+(s.sync_ago_s===null?'never':s.sync_ago_s+' s ago')+' ('+s.sync_reqs+' requests) - '+s.stations+' Wi-Fi devices - data '+(s.seq_age_s===null?'none':s.seq_age_s+' s old')+' - heap '+s.heap+' (min '+s.min_heap+') - reset '+s.reset+' - up '+d.uptime_s+' s - SYNC longest gap '+s.sync_gap_max_s+' s, slow '+s.sync_slow+', slowest reply '+s.reply_ms_max+' ms - Wi-Fi joins '+s.wifi_joins+', drops '+s.wifi_drops+(s.wifi_log&&s.wifi_log.length?' ('+s.wifi_log.slice().reverse().join(', ')+')':'')+' - connected now: '+(s.wifi_now&&s.wifi_now.length?s.wifi_now.join(', '):'none')+' - AP up at '+s.ap_up_s+' s - searching: '+(s.wifi_probes&&s.wifi_probes.length?s.wifi_probes.join(', '):'none')+' - known (*): '+(s.wifi_known&&s.wifi_known.length?s.wifi_known.join(', '):'none');
 document.getElementById('raw').textContent=JSON.stringify(d,null,1);}catch(e){}}setInterval(u,250);u();</script></body></html>)HTML";
 
 void setup() {
@@ -839,6 +902,8 @@ void setup() {
   ledcWrite(0, (uint32_t)((1 << 14) * 0.70));
 #endif
 
+  prefs.begin("stgauge", false);                    // v0.7.6: remembered devices
+  knownLoad();
   WiFi.onEvent(onWifi);
   WiFi.mode(WIFI_AP);
   WiFi.softAP(AP_SSID, AP_PASS, 1, 0, 8);            // v0.7.2: channel 1, visible, up to 8 devices
@@ -876,7 +941,7 @@ void setup() {
   server.begin();
 
   canOk = startCan();
-  Serial.printf("STGauge v0.7.5 up: http://%s/  CAN %s\n", WiFi.softAPIP().toString().c_str(),
+  Serial.printf("STGauge v0.7.6 up: http://%s/  CAN %s\n", WiFi.softAPIP().toString().c_str(),
                 canOk ? "OK (normal mode, polling PCM 0x7E0)" : "FAILED");
 }
 
@@ -888,4 +953,5 @@ void loop() {
   if (millis() - lastBlink > blinkMs) { lastBlink = millis(); digitalWrite(LED_PIN, !digitalRead(LED_PIN)); }
   // v0.7.3: only when a computer has the USB serial port open; otherwise skip (no stall)
   if (millis() - lastPrint > 2000) { lastPrint = millis(); if (Serial) Serial.println(jsonData()); }
+  if (knownDirty) { knownDirty = false; knownSave(); }   // v0.7.6: only when a new device joined
 }

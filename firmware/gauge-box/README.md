@@ -2,7 +2,7 @@
 
 Firmware for the Autosport Labs ESP32-CAN-X2 that reads the Explorer ST's PCM over CAN and a Continental flex-fuel sensor, and serves the readings to SYNC over Wi-Fi.
 
-Current version: **v0.7.5** (`st_gauge/st_gauge.ino`). The version history is at the top of the file.
+Current version: **v0.7.6** (`st_gauge/st_gauge.ino`). The version history is at the top of the file.
 
 ## Building
 1. Install the Arduino IDE and the ESP32 board package. Board: **AutosportLabs ESP32-CAN-X2**, with *USB CDC On Boot: Enabled*.

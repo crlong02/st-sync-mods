@@ -1,4 +1,8 @@
-statusbar-icons-10p v1.7.2 - Status Bar Icons for the 10" portrait SYNC 3
+statusbar-icons-10p v1.7.3 - Status Bar Icons for the 10" portrait SYNC 3
+
+v1.7.3: clock file = Gauges v0.15 (Wi-Fi wake-up after a cold start; gauge
+readout goes back to the large font when it fits). Updates Mod Manager to
+status v6.6.
 
 v1.7.2: same mod as v1.7.1. The stick carries no Ford files, only this mod's
 changes, and builds each file from the stock copy on SYNC. The clock file is

@@ -1,4 +1,7 @@
-mod-manager-10p v6.6 - Mod Manager page for the 10" portrait SYNC 3
+mod-manager-10p v6.7 - Mod Manager page for the 10" portrait SYNC 3
+
+v6.7: status script v6.6. Knows Gauges v0.15. (Gauges v0.15 and Status Bar
+Icons v1.7.3 update the script themselves; this stick is for reinstalling.)
 
 v6.6: status script v6.5. Knows Gauges v0.14, and shows Gauges as installed
 only when the Gauges page is there (the clock file is shared with Status Bar
