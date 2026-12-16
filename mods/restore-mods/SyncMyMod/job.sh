@@ -8,7 +8,8 @@
 #   MISSING (default)  only put back files that are missing on the truck
 #   ALL                also overwrite settings that exist (never factory backups)
 # v2.1: also knows Mod Manager status.sh v6.6.
-# v2.2: knows status.sh v6.7, v6.8 and v6.9.
+# v2.2: knows status.sh v6.7 and v6.8.
+# v2.3: also knows status.sh v6.9.
 # v2: knows the Mods button (menu bar) backup and config, the wireless-charging icon
 #     backup, and Mod Manager status.sh v6.2-sbifix to v6.5.
 
@@ -36,7 +37,7 @@ REP=$USB/restore-report.txt
 note() { echo "$*" >> $REP; }
 sha() { r=$(LD_LIBRARY_PATH=/fs/mp/usr/lib openssl dgst -sha256 "$1" 2>/dev/null) || return 1; echo "${r##* }"; }
 
-say "DEV restore-mods v2.2"
+say "DEV restore-mods v2.3"
 say "PROGRESS 10"
 
 if [ ! -d "$B/rwdata" ]; then

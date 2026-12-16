@@ -13,7 +13,7 @@ NAMES = {
     "menubar-mods": "menubar-mods-10p-v1.4.2-usb",
     "mod-manager": "mod-manager-10p-v6.10-usb",
     "backup-mods": "backup-mods-v3-usb",
-    "restore-mods": "restore-mods-v2.2-usb",
+    "restore-mods": "restore-mods-v2.3-usb",
 }
 LIB = open(os.path.join(ROOT, "lib", "chg.sh")).read().rstrip("\n")
 out_root = os.path.join(ROOT, "build")
