@@ -1,4 +1,4 @@
-CHG1 af530c1368962f5c436cf32fa7102f811b258f2d82e93018b90c6495ac61ffc6 04705ce5ffce4d692b68762c552504d44061e808c3da37b9bcab1d52210adfb0
+CHG1 af530c1368962f5c436cf32fa7102f811b258f2d82e93018b90c6495ac61ffc6 0aeb840c329302616a19130137ad3da1e2da8cc3f352a988edd39e9b7a8c3fad
 K 10
 A 7
 
@@ -106,7 +106,7 @@ S 1
 A 1
             enabled: statusBar_centerContent.sbiClock
 K 7
-A 644
+A 665
 
     // --- statusbar-icons-10p v1: show/hide status bar icons ---------------
     // Settings: /fs/rwdata/statusbar-icons/config.json, written by
@@ -400,7 +400,7 @@ A 644
                 gaugeBoostUnit = c.boost === "bar" ? "bar" : "psi"
                 gaugeTempUnit = c.temp === "C" ? "C" : "F"
                 gaugeSrc = c.src === "box" ? "box" : "file"
-                gaugeWifiFix = (c.wifiFix === false || c.wifiFix === "off") ? "off" : (c.wifiFix === "search" ? "search" : "auto")
+                gaugeWifiFix = (c.wifiFix === false || c.wifiFix === "off") ? "off" : ((c.wifiFix === "join" || c.wifiFix === "quiet") ? "join" : "auto")
                 gaugeWarn = (c.warn && typeof c.warn === "object") ? c.warn : ({})
                 gaugeWarnOn = (c.warnOn === true)      // off until turned on from the Gauges page
                 // the Gauges page sets peakReset to a new number to clear the peaks
@@ -591,16 +591,19 @@ A 644
     // STGauge and then not retry for minutes. While the gauges use the box ("src":"box"),
     // Wi-Fi is on and no box data has arrived since the engine started, this tries, in order:
     //   20 s: join STGauge if SYNC's own network list has it (no screen change), twice, 15 s apart
-    //  100 s: only with config.json "wifiFix": "search": Ford's network search for 2 s, then
-    //         cancel it; if that opened Ford's Wi-Fi screen, go back (up to 3 steps)
-    // v0.15.1: the v0.15 Wi-Fi off/on step is gone. Switching off worked but switching back
-    // on did not, and it switched Wi-Fi off again whenever it was turned on with no box data.
-    // This code never touches the Wi-Fi switch. It never runs while SYNC is connecting, when
-    // Wi-Fi is switched off, or once data arrives, and runs once per engine start.
-    // "wifiFix": "off" (or false) = never. What it did: /fs/rwdata/gauge/wifi-debug.txt.
+    //   28 s: if STGauge still isn't in SYNC's list (SYNC hasn't scanned), run Ford's network
+    //         search for 2 s, then cancel it; if that opened Ford's Wi-Fi screen, go back (up to
+    //         3 steps). After the search, join STGauge once it shows in the list (up to 30 s).
+    //         If the joins ran but SYNC still isn't connected, the search runs at 50 s.
+    // v0.15.2: the search runs by default and early (v0.15.1 had it off; it ran at 100 s).
+    // v0.15.1: the v0.15 Wi-Fi off/on step is gone. This code never touches the Wi-Fi switch.
+    // It never runs while SYNC is connecting, when Wi-Fi is switched off, or once data arrives,
+    // and runs once per engine start. config.json "wifiFix": "join" = no search step,
+    // "off" (or false) = nothing. What it did: /fs/rwdata/gauge/wifi-debug.txt.
     property string gaugeWifiFix: "auto"
     property double _wStart: 0       // first check after the engine started
-    property int _wStage: 0          // 0 join, 2 search, 3 stop search, 9 done
+    property int _wStage: 0          // 0 join, 2 search, 3 stop search, 4 join after search, 9 done
+    property double _wSearchAt: 0    // when the search ran (v0.15.2)
     property double _wNext: 0
     property int _wJoins: 0
     property bool _wTurnOn: false
@@ -611,7 +614,7 @@ A 644
     property var _wLogReq: null
     on_GaugeRunningChanged: if (_gaugeRunning) _wReset()
     function _wReset() {
-        _wStart = 0; _wStage = 0; _wNext = 0; _wJoins = 0
+        _wStart = 0; _wStage = 0; _wNext = 0; _wJoins = 0; _wSearchAt = 0
         _wBackLeft = 0; _wDomBefore = undefined
     }
     Item {
@@ -661,7 +664,7 @@ A 644
         l.push("+" + secs + "s " + s)
         var t = ""
         while (l.length > 0) {
-            t = new Date().toISOString() + " gauges v0.15.1\n" + l.join("\n") + "\n"
+            t = new Date().toISOString() + " gauges v0.15.2\n" + l.join("\n") + "\n"
             if (t.length <= 2000) break
             l.shift()
         }
@@ -698,7 +701,7 @@ A 644
             if (now < _wNext) return
             try { _hmiSettings.controller.stopWifiListUpdate() } catch (e) { }
             _wNote("search stopped: " + _wState())
-            _wStage = 9
+            _wStage = 4
             _wBackLeft = 3
             _wNext = now + 1000
             return
@@ -725,20 +728,38 @@ A 644
                 } catch (e) { _wNote("join failed: " + e) }
                 _wNext = now + 15000
                 if (_wJoins >= 2) _wStage = 2
-            } else if (age >= 40000) {
+            } else if (age >= 28000) {
                 _wNote("STGauge not in SYNC's list: " + _wState())
                 _wStage = 2
             }
             return
         }
         if (_wStage === 2) {
-            if (gaugeWifiFix !== "search") { _wNote("done (search step not enabled): " + _wState()); _wStage = 9; return }
-            if (age < 100000) return
+            if (gaugeWifiFix === "join") { _wNote("done (search step off): " + _wState()); _wStage = 9; return }
+            if (_wJoins > 0 && age < 50000) return
+            _wSearchAt = now
             _wDomBefore = ViewManager.activeDomain
             try { _hmiSettings.controller.refreshWifiNetworks(); _wNote("search started: " + _wState()) }
             catch (e) { _wNote("search failed: " + e); _wStage = 9; return }
             _wStage = 3
             _wNext = now + 2000
+            return
+        }
+        // after the search: SYNC usually joins on its own; if not, join STGauge once it shows
+        if (_wStage === 4) {
+            if (now - _wSearchAt > 32000) { _wNote("gave up: " + _wState()); _wStage = 9; return }
+            var s = _wFind()
+            if (s && _wJoins < 4) {
+                _wJoins++
+                try {
+                    AL2HMIBridge.wifiSource.hiddenNetworkPassword = ""
+                    var b = s.a
+                    _hmiSettings.controller.selectCurrentNetwork(b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9])
+                    _hmiSettings.controller.connectToNetwork()
+                    _wNote("join STGauge after search #" + _wJoins + ": " + _wState())
+                } catch (e) { _wNote("join failed: " + e) }
+                _wNext = now + 10000
+            }
         }
     }
     // --- end v0.15 Wi-Fi -------------------------------------------------------

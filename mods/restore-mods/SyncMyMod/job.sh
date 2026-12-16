@@ -8,7 +8,7 @@
 #   MISSING (default)  only put back files that are missing on the truck
 #   ALL                also overwrite settings that exist (never factory backups)
 # v2.1: also knows Mod Manager status.sh v6.6.
-# v2.2: knows status.sh v6.7 and v6.8.
+# v2.2: knows status.sh v6.7, v6.8 and v6.9.
 # v2: knows the Mods button (menu bar) backup and config, the wireless-charging icon
 #     backup, and Mod Manager status.sh v6.2-sbifix to v6.5.
 
@@ -56,7 +56,7 @@ note "backup hash list: $(ls -l "$B/hashes.txt" 2>/dev/null)"
 # stock Ford hashes a factory backup must match to be restored (47755494 = the FMods "Media" menu bar the Mods button is built on)
 STOCKS="4e83f7d82b34dea13cf0cc085bf17666bb123b9bcf73461a1359160b7d83c920 47755494bacb02c32c80bce30f06bc5da24fef6e72d847f76a142219f999e978 2996baf082ab0c0f0536f71d89f88f0665eb5f1a019717857c06477e2ccdea0c 8126871bf51a5b52860f31c3e7def0df37ce5f42067739edb92d8ae208dd3d52 26146158292219735bc217677a86c941ceee2ae4940dbb5b0e9d4c32926b7290 af530c1368962f5c436cf32fa7102f811b258f2d82e93018b90c6495ac61ffc6 75e01a1c3c712df82bbddb688bfffb92144f465e755063062d35071deabcf3fd 722ec3d9c8012bbc6fcd269c6d736a7e945680ccf63667b69cc4caff0220789d"
 # Mod Manager status.sh versions this stick will put back
-MMSCRIPTS="17a14c42b3246d95c758f3cfdf9bcf1dea3d56721535133a979585f7065cde1c 08d17a0332003aeca0ea1db221bec11aac808d280fa5698c4efa4889ce146637 5721137243566795f02cc594ed3a3a1743d152ef6b1c5b6413a00f9237dfeb3d 22c94c138823abb917eca7fb91fbcdd4bb4e8fa5873f8c46d03af648869d459c 9ff49ffb89e7709dbf6f7b86cef1f9fe26fc961b5ab974bfbee6cb97e1324172 09a19ebca18c41dcbfc968c47cda6f70b9ccf8aef4775d51978127218685efbd dcce910affaff590cb9dc2670dfaa5b4be7becac6918c0478e79c7236bd11c7f 9ece0dab05b5ddaf3ce3316d7174e573789b366f409fac8ff3c53cab40c3ca86 073748f55a899342fd9b0e692a7e58f50a197073e0335eb5c1d9b108d611b541 e33d2560e4c3b0bd6ba8d8c7e5c560fae5cd7f1582c25047ddf4a0b1611c29b4 f37f9c1b5669fcf1bc12aa6fe3469b315e567eef0e576997322c5e0dd92a7e34 5a394bf1e78dc8d644290d9702a3bfe563bfce59e9d30cc33ac42e64d6fb3454 cd0c946b118c0861517691424cd209c0f1023602df0981cda3b1e5c0f4d59eaa"
+MMSCRIPTS="c53536efa2ce0779dccfcddbcd5c204a38d5830c3b3435306355aebfc7c4d834 17a14c42b3246d95c758f3cfdf9bcf1dea3d56721535133a979585f7065cde1c 08d17a0332003aeca0ea1db221bec11aac808d280fa5698c4efa4889ce146637 5721137243566795f02cc594ed3a3a1743d152ef6b1c5b6413a00f9237dfeb3d 22c94c138823abb917eca7fb91fbcdd4bb4e8fa5873f8c46d03af648869d459c 9ff49ffb89e7709dbf6f7b86cef1f9fe26fc961b5ab974bfbee6cb97e1324172 09a19ebca18c41dcbfc968c47cda6f70b9ccf8aef4775d51978127218685efbd dcce910affaff590cb9dc2670dfaa5b4be7becac6918c0478e79c7236bd11c7f 9ece0dab05b5ddaf3ce3316d7174e573789b366f409fac8ff3c53cab40c3ca86 073748f55a899342fd9b0e692a7e58f50a197073e0335eb5c1d9b108d611b541 e33d2560e4c3b0bd6ba8d8c7e5c560fae5cd7f1582c25047ddf4a0b1611c29b4 f37f9c1b5669fcf1bc12aa6fe3469b315e567eef0e576997322c5e0dd92a7e34 5a394bf1e78dc8d644290d9702a3bfe563bfce59e9d30cc33ac42e64d6fb3454 cd0c946b118c0861517691424cd209c0f1023602df0981cda3b1e5c0f4d59eaa"
 inlist() { x=$1; shift; for o in $*; do [ "$x" = "$o" ] && return 0; done; return 1; }
 
 # hash recorded at backup time, if any ("<sha>  backup  <path>" lines)

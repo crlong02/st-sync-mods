@@ -1,4 +1,6 @@
-mod-manager-10p v6.9 - Mod Manager page for the 10" portrait SYNC 3
+mod-manager-10p v6.10 - Mod Manager page for the 10" portrait SYNC 3
+
+v6.10: status script v6.9, knows Gauges v0.15.2 / Status Bar Icons v1.7.5.
 
 v6.9: status script v6.8. Every mod we wrote shows its version, like Gauges:
 Custom Settings tile (v3.1), Status Bar Icons (v1.7.4 etc.), Mods menu button

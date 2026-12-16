@@ -1,4 +1,13 @@
-gauges-10p v0.15.1 - Gauges for the 10" portrait SYNC 3
+gauges-10p v0.15.2 - Gauges for the 10" portrait SYNC 3
+
+v0.15.2: after a cold start, if SYNC hasn't scanned for networks (STGauge not
+in its own list at 28 s), Ford's network search runs for 2 s and is cancelled -
+the same as opening Settings > Wi-Fi > View Available Networks by hand. SYNC
+usually joins on its own once the list fills; if not, STGauge is joined. If
+the search opens Ford's Wi-Fi screen, it steps back to where you were. Runs
+once per start, only while no box data has come in; never touches the Wi-Fi
+switch. "wifiFix":"join" in /fs/rwdata/gauge/config.json turns the search off
+(v0.15.1 behaviour), "off" turns all of it off. Mod Manager status v6.9.
 
 v0.15.1: fixes v0.15 switching SYNC's Wi-Fi off. Its "Wi-Fi off and back on"
 step switched Wi-Fi off but could not switch it back on, and did it again
