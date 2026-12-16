@@ -1,5 +1,5 @@
 . "$(dirname "$0")/sim.sh"
-CS=custom-settings-10p-v3.1-usb; G=gauges-10p-v0.15-usb; SBI=statusbar-icons-10p-v1.7.3-usb; MB=menubar-mods-10p-v1.3.1-usb; MM=mod-manager-10p-v6.7-usb
+CS=custom-settings-10p-v3.1-usb; G=gauges-10p-v0.15.1-usb; SBI=statusbar-icons-10p-v1.7.4-usb; MB=menubar-mods-10p-v1.4.2-usb; MM=mod-manager-10p-v6.9-usb
 echo "### 1. fresh truck: Custom Settings, Mod Manager, Status Bar Icons, Gauges, Mods button"
 new_truck s1
 for p in $CS $MM $SBI $G $MB; do run $p INSTALL; done; state; mm_rows
@@ -17,13 +17,27 @@ ROOT=$SIM/s1; run $G UNINSTALL; state; mm_rows; run $SBI UNINSTALL; state
 echo "### 6. from 2: uninstall Status Bar Icons first (clock stays for Gauges), then Gauges, Mods button, Mod Manager, Custom Settings"
 ROOT=$SIM/s2; run $SBI UNINSTALL; state; run $G UNINSTALL; run $MB UNINSTALL; run $MM UNINSTALL; run $CS UNINSTALL; state
 echo "  leftovers on rwdata: $(cd $ROOT/fs/rwdata && find . -type f | grep -v -E 'factory-|before-|/Settings.qml$' | tr '\n' ' ')"
-echo "### 7. upgrade: truck on Gauges v0.14 + Status Bar Icons v1.7.2 + Mod Manager v6.6, then Gauges v0.15, then Status Bar Icons v1.7.3"
+echo "### 7. upgrade: truck on Gauges v0.14 + Status Bar Icons v1.7.2 + Mod Manager v6.6, then Gauges v0.15.1, then Status Bar Icons v1.7.4"
 new_truck s7
 for p in $CS gauges-10p-v0.14-usb statusbar-icons-10p-v1.7.2-usb mod-manager-10p-v6.6-usb $MB; do run $p INSTALL; done; state; mm_rows
 run $G INSTALL; state; mm_rows; run $SBI INSTALL; run $MM INSTALL; state
 echo "  wifi-debug.txt: $(wc -c < $ROOT/fs/rwdata/gauge/wifi-debug.txt 2>/dev/null) bytes"
-echo "### 8. upgrade, other order: v0.14 truck, Status Bar Icons v1.7.3 first, then Gauges v0.15; then uninstall both"
+echo "### 8. upgrade, other order: v0.14 truck, Status Bar Icons v1.7.4 first, then Gauges v0.15.1; then uninstall both"
 new_truck s8
 for p in $CS mod-manager-10p-v6.6-usb gauges-10p-v0.14-usb statusbar-icons-10p-v1.7.2-usb; do run $p INSTALL; done
 run $SBI INSTALL; state; mm_rows; run $G INSTALL; state; mm_rows
 run $G UNINSTALL; run $SBI UNINSTALL; state
+echo "### 9. Cory's truck (Dec 16): v0.14 era sticks, then Gauges v0.15, Mods button v1.4.1, Mod Manager v6.8; then the new sticks"
+new_truck s9
+for p in $CS mod-manager-10p-v6.6-usb statusbar-icons-10p-v1.7.2-usb gauges-10p-v0.14-usb menubar-mods-10p-v1.3.1-usb gauges-10p-v0.15-usb menubar-mods-10p-v1.4.1-usb mod-manager-10p-v6.8-usb; do run $p INSTALL; done; state; mm_rows
+echo "  -> Gauges v0.15.1, Mods button v1.4.2, Mod Manager v6.9"
+for p in $G $MB $MM; do run $p INSTALL; done; state; mm_rows
+echo "  -> rerun all + Status Bar Icons v1.7.4"
+for p in $G $MB $MM $SBI; do run $p INSTALL; done; state; mm_rows
+echo "### 10. same truck, other order: Mod Manager v6.9 first, then Status Bar Icons v1.7.4 (updates the clock), then Gauges v0.15.1"
+new_truck s10
+for p in $CS mod-manager-10p-v6.6-usb statusbar-icons-10p-v1.7.2-usb gauges-10p-v0.14-usb menubar-mods-10p-v1.3.1-usb gauges-10p-v0.15-usb menubar-mods-10p-v1.4.1-usb mod-manager-10p-v6.8-usb; do run $p INSTALL; done
+for p in $MM $SBI; do run $p INSTALL; done; state; mm_rows; run $G INSTALL; state; mm_rows
+echo "### 11. uninstall everything from 9"
+ROOT=$SIM/s9; for p in $G $SBI $MB $MM $CS; do run $p UNINSTALL; done; state
+echo "  leftovers on rwdata: $(cd $ROOT/fs/rwdata && find . -type f | grep -v -E 'factory-|before-|/Settings.qml$' | tr '\n' ' ')"

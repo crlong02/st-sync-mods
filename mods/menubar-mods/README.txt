@@ -1,4 +1,26 @@
-menubar-mods-10p v1.3.1 - "Mods" button on the 10" portrait bottom menu bar
+menubar-mods-10p v1.4.2 - "Mods" button on the 10" portrait bottom menu bar
+
+v1.4.2: the Android Auto return log (aa-debug.txt) keeps its last 30 lines
+across restarts, with dates, so taps from an earlier drive are still there
+when you run the backup stick.
+
+v1.4.1: same mod as v1.4. If the backup of the original menu bar file was
+wiped (as in the Dec 11 settings loss) and v1.3 is installed, it rebuilds the
+backup from v1.3 and checks it before installing.
+
+v1.4 (TEST BUILD): Android Auto return test. Tapping the Android Auto button from a
+Ford screen (Media, Mods, Settings) makes SYNC open Android Auto's app launcher
+instead of the screen you left. Long press the Android Auto button to pick how a
+tap goes back; a message shows the choice and it is remembered:
+  0 = Ford's normal way (launcher) - the default, nothing changes until you pick
+  1 = back route: returns the way the title-bar back button does; only when
+      Android Auto was the screen you just left
+  2 = Android Auto domain: asks SYNC for the Android Auto screen directly
+Tapping it while you're already in Android Auto still opens the launcher.
+If 1 or 2 doesn't switch screens within about a second, the normal way runs.
+Each tap is logged to /fs/rwdata/menubar-mods-10p/aa-debug.txt (the backup-mods
+stick copies that folder). With 2, the Android Auto button may not light up.
+Turning the Mods button off in Mod Manager also turns this off.
 
 v1.3.1: same mod as v1.3. The stick carries no Ford files, only this mod's
 changes, and builds the menu bar file from the original on SYNC. Requires the
@@ -22,7 +44,7 @@ verified copy on this stick.
 v1.2 fixes the missing wrench icon and long press on the Home screen.
 v1.3: long press on Home (with or without Android Auto), the Navigation map or any other
 see-through screen switches to Settings first, then opens Gauge Dash.
-It upgrades v1, v1.1 and v1.2 in place.
+It upgrades v1, v1.1, v1.2 and v1.3 in place.
 
 Install:
 1. Empty FAT32 stick. Copy DONTINDX.MSA and the SyncMyMod folder to its root.

@@ -1,4 +1,12 @@
-mod-manager-10p v6.7 - Mod Manager page for the 10" portrait SYNC 3
+mod-manager-10p v6.9 - Mod Manager page for the 10" portrait SYNC 3
+
+v6.9: status script v6.8. Every mod we wrote shows its version, like Gauges:
+Custom Settings tile (v3.1), Status Bar Icons (v1.7.4 etc.), Mods menu button
+(v1.4.2 etc., read from its menu bar file), Camera button. A System row shows
+the Mod Manager version. Mods that register for a toggle can add an optional
+version= line to their .conf ("Installed (<version>)"). Knows Gauges v0.15.1;
+v0.15 shows in yellow as needing the update. (v6.8 was the same without
+v0.15.1; status 6.7.)
 
 v6.7: status script v6.6. Knows Gauges v0.15. (Gauges v0.15 and Status Bar
 Icons v1.7.3 update the script themselves; this stick is for reinstalling.)

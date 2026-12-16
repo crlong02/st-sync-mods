@@ -1,5 +1,5 @@
 #!/bin/sh
-# menubar-mods-10p v1.3.1 (2026-12-02): "Mods" button on the 10" portrait bottom menu bar,
+# menubar-mods-10p v1.4.2 (2026-12-16): "Mods" button on the 10" portrait bottom menu bar,
 # between Media and Settings. Short press: Custom Settings. Long press: Gauge Dash.
 #
 # Changes one Ford file:
@@ -16,6 +16,14 @@
 #   registration /fs/rwdata/modmanager/mods.d/menubar-mods.conf (only if Mod Manager is installed)
 # v1.2: wrench icon from the night-mode PNGs; long press from Home/projection goes via Settings.
 # v1.3: long press also goes via Settings from Navigation or any see-through screen (Home is see-through with or without Android Auto).
+# v1.4: Android Auto return test. Long press the Android Auto button to pick how a tap from a
+#   Ford screen goes back to Android Auto: 0 = Ford (opens AA's launcher), 1 = back route,
+#   2 = Android Auto domain. Saved in $BK/aa.json; log in $BK/aa-debug.txt (both rwdata,
+#   pre-created here because QML can only write to a file that already exists).
+# v1.4.2: the Android Auto log keeps its last 30 lines across restarts, with dates.
+#   If the backup of the FMods file is missing (wiped from rwdata) and v1.3 is installed, it is
+#   rebuilt from v1.3 with v13-to-original.chg (10 of Ford's lines) and checked against the
+#   FMods hash before anything is written.
 # action.txt = INSTALL or UNINSTALL. Log: menubar-mods-10p.log on the stick.
 # NOTE: never use | in ${var%%pat} - QNX's ksh reads it as "or".
 
@@ -33,9 +41,12 @@ WRENCH=$H/qml/themes/ford-10P-MY20/icons/night/50x50/settings/icon_mod_wrench_ac
 DASH=$H/qml/hmisettings/customsettings/GaugeDash.qml
 
 MB_FMODS=47755494bacb02c32c80bce30f06bc5da24fef6e72d847f76a142219f999e978   # FMods "Media" version
-MB_MOD=d715161788a599aadc0cf6408189a6ff93bceaa954b41a00695398f016c44053     # this mod, v1.3
-MB_OLDS="9d27e3682ccf729030ab64ce0d499342bc67f27d31c63e5d72efccac0570f456 8beea6c65012b235931bba11a6872feee1c5a55e6d69b24a736b80a580188858 c430ccc725e7048396001ab85ba8b96709100e54c8e334b2352d114be6f3d4b1"   # v1 (on the truck), v1.1, v1.2
+MB_MOD=0e2a702a8dc0581cf38df86b117de30f53dade2463adae61e143e371e09fda8a     # this mod, v1.4.2
+MB_V13=d715161788a599aadc0cf6408189a6ff93bceaa954b41a00695398f016c44053
+MB_OLDS="9d27e3682ccf729030ab64ce0d499342bc67f27d31c63e5d72efccac0570f456 8beea6c65012b235931bba11a6872feee1c5a55e6d69b24a736b80a580188858 c430ccc725e7048396001ab85ba8b96709100e54c8e334b2352d114be6f3d4b1 d715161788a599aadc0cf6408189a6ff93bceaa954b41a00695398f016c44053 29c3537124d0f75a327a2b88bcb9bb1b0561aca5b502689f0d48749ecc84aff9"   # v1, v1.1, v1.2, v1.3, v1.4/v1.4.1 (on the truck)
 CFG=$BK/config.json
+AA_CFG=$BK/aa.json
+AA_LOG=$BK/aa-debug.txt
 MM_DIR=/fs/rwdata/modmanager
 MM_CONF=$MM_DIR/mods.d/menubar-mods.conf
 SETTINGS_CS3=4f0c65d8327048ee700215e59108acaa60c9843429724a354f4375d5aa5dfaf5 # custom-settings-10p v3
@@ -43,7 +54,7 @@ SETTINGS_CS3=4f0c65d8327048ee700215e59108acaa60c9843429724a354f4375d5aa5dfaf5 # 
 LOG="$USB/menubar-mods-10p.log"
 RUNLOG=/fs/tmpfs/menubar-mods-10p.log
 exec >> "$RUNLOG" 2>&1
-echo "=== menubar-mods-10p v1.3.1 $(date) ==="
+echo "=== menubar-mods-10p v1.4.2 $(date) ==="
 
 FIFO=/fs/tmpfs/status
 UI=0
@@ -104,6 +115,12 @@ rw_setup() {
         echo "created $CFG"
     fi
     chmod 666 "$CFG"
+    if [ ! -f "$AA_CFG" ]; then
+        printf '%-128s' '{"aa":0}' > "$AA_CFG" || fail "cannot create Android Auto return setting"
+        echo "created $AA_CFG"
+    fi
+    [ -f "$AA_LOG" ] || : > "$AA_LOG"
+    chmod 666 "$AA_CFG" "$AA_LOG"
     if [ -d "$MM_DIR" ]; then
         mkdir -p "$MM_DIR/mods.d" && {
             echo "# Registered by menubar-mods-10p (Mods button on the bottom menu bar)"
@@ -119,12 +136,12 @@ rw_setup() {
 }
 rw_remove() {
     rm -f "$MM_CONF" "$MM_CONF.tmp" && echo "unregistered from Mod Manager"
-    rm -f "$CFG"
+    rm -f "$CFG" "$AA_CFG" "$AA_LOG"
 }
 
 ACTION=$(tr -d '\r\n ' < "$PKG/action.txt")
 case "$ACTION" in INSTALL|UNINSTALL) ;; *) fail "action.txt must say INSTALL or UNINSTALL" ;; esac
-say "DEV Mods menu button (portrait) v1.3.1 - $ACTION"
+say "DEV Mods menu button (portrait) v1.4.2 - $ACTION"
 say "Keep the USB in until it says complete."
 say "PROGRESS 5"
 
@@ -133,6 +150,7 @@ say "PROGRESS 5"
 CMB=$(sha "$MB") || fail "cannot read the menu bar file"
 echo "menu bar: $CMB"
 [ "$(sha "$PKG/MenuBar.chg")" = "@SHA:menubar-mods-10p/MenuBar.chg@" ] || fail "package file damaged (MenuBar.chg)"
+[ "$(sha "$PKG/v13-to-original.chg")" = "@SHA:menubar-mods-10p/v13-to-original.chg@" ] || fail "package file damaged (v13-to-original.chg)"
 
 if [ "$ACTION" = INSTALL ]; then
     case "$CMB" in
@@ -145,8 +163,16 @@ if [ "$ACTION" = INSTALL ]; then
     [ -f "$DASH" ] || echo "NOTE: Gauge Dash not installed; long press does nothing"
     mkdir -p "$BK" || fail "cannot create $BK"
     if [ "$(sha "$BK/before-MenuBar.qml" 2>/dev/null)" != "$MB_FMODS" ]; then
-        cp -p "$MB" "$BK/before-MenuBar.qml" && [ "$(sha "$BK/before-MenuBar.qml")" = "$MB_FMODS" ] || fail "backup failed (an older version is installed and the backup is missing?)"
-        echo "backed up $MB"
+        if [ "$CMB" = "$MB_V13" ]; then
+            build "$MB" "$PKG/v13-to-original.chg" "$BK/before-MenuBar.qml.tmp" "$MB_FMODS" &&
+                mv -f "$BK/before-MenuBar.qml.tmp" "$BK/before-MenuBar.qml" ||
+                { rm -f "$BK/before-MenuBar.qml.tmp"; fail "the backup is missing and could not be rebuilt from v1.3"; }
+            echo "rebuilt the missing backup of the FMods menu bar from v1.3"
+            say "Rebuilt the missing backup."
+        else
+            cp -p "$MB" "$BK/before-MenuBar.qml" && [ "$(sha "$BK/before-MenuBar.qml")" = "$MB_FMODS" ] || fail "backup failed (an older version is installed and the backup is missing?)"
+            echo "backed up $MB"
+        fi
     fi
     STAGE=/fs/tmpfs/menubar-mods-10p-MenuBar.qml
     build "$BK/before-MenuBar.qml" "$PKG/MenuBar.chg" "$STAGE" "$MB_MOD" || fail "could not rebuild the menu bar file"

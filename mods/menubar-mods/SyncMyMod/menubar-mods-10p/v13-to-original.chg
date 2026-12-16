@@ -1,0 +1,53 @@
+CHG1 d715161788a599aadc0cf6408189a6ff93bceaa954b41a00695398f016c44053 47755494bacb02c32c80bce30f06bc5da24fef6e72d847f76a142219f999e978
+K 12
+S 12
+K 9
+S 140
+K 47
+S 1
+A 1
+        readonly property real      _defaultDelegateWidth: (listView.width-_dividerWidthPx)/listView.count
+K 11
+S 4
+K 101
+S 1
+A 1
+                model: listView.count + 1
+K 23
+S 1
+A 1
+            model: listView.count
+K 2
+S 1
+A 1
+                width: listView.width/listView.count
+K 25
+S 1
+A 1
+        width: _private.getDelegateWidth(listView.currentIndex)
+K 2
+S 2
+A 2
+        x: _hmiSettings.controller.hmiRequestedLanguageChange ? (_private._menuBarOnScreenWidth - (_private._menuBarOnScreenWidth/listView.count) - 1)
+                                                                          : (listView.currentIndex * _private._defaultDelegateWidth)+1.0 // accomodate 2px-wide divider
+K 60
+S 6
+K 4
+S 1
+A 1
+            width: _private.getDelegateWidth(index)
+K 3
+S 8
+A 2
+            Component.onCompleted: ViewManager.activeDomainChanged.connect(handleDomainChange)
+            Component.onDestruction: ViewManager.activeDomainChanged.disconnect(handleDomainChange)
+K 6
+S 7
+K 8
+S 1
+K 79
+S 1
+K 51
+S 75
+K 16
+E

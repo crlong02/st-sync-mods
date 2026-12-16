@@ -1,10 +1,11 @@
 #!/bin/sh
-# Mod Manager v6.6 status collector (v6.6: knows gauges v0.15; v6.5: Gauges and Status Bar Icons share the clock file, so the Gauges row also needs the Gauges page) (read-only). Called from the Mod Manager page
+# Mod Manager v6.8 status collector (v6.8: knows gauges v0.15.1; v6.7: every mod of ours shows its version; v6.6: knows gauges v0.15; v6.5: Gauges and Status Bar Icons share the clock file, so the Gauges row also needs the Gauges page) (read-only). Called from the Mod Manager page
 # through FMods qml2shell:  sh /fs/rwdata/modmanager/status.sh <token>
 # Writes /fs/tmpfs/modmanager.txt as lines:  section|label|value|state[|switch-id|settings-file]
 # (switch-id + settings-file: the page shows a live on/off toggle on that row).
 # v6: third-party mods register in /fs/rwdata/modmanager/mods.d/<id>.conf
-# (id=, label=, settings=, check=); see the developer guide.
+# (id=, label=, settings=, check=, optional version= shown as "Installed (<version>)");
+# see the developer guide.
 # state = ok | off | warn | info
 
 TOKEN=${1:-0}
@@ -22,15 +23,17 @@ yesno() {  # yesno <section> <label> <test...>
     s=$1; l=$2; shift 2
     if "$@"; then row "$s" "$l" "Installed" ok; else row "$s" "$l" "Not installed" off; fi
 }
-# hash-tracked mods: label target stock-sha mod-sha
-tracked() {  # label target stock-sha mod-sha [older-mod-sha...]
+# hash-tracked mods: each mod version given as sha:version, current one first
+tracked() {  # label target stock-sha mod-sha:ver [older-mod-sha:ver...]
     cur=$(sha "$2"); lbl=$1; tgt=$2; stk=$3; shift 3
+    first=1
     for m in "$@"; do
-        if [ "$cur" = "$m" ]; then
-            if [ "$m" = "$1" ]; then row Mods "$lbl" "Installed" ok
-            else row Mods "$lbl" "Installed (older version)" warn; fi
+        if [ "$cur" = "${m%%:*}" ]; then
+            if [ "$first" = 1 ]; then row Mods "$lbl" "Installed (${m#*:})" ok
+            else row Mods "$lbl" "Installed (${m#*:}, older version)" warn; fi
             return
         fi
+        first=0
     done
     if [ "$cur" = "$stk" ]; then row Mods "$lbl" "Not installed" off
     elif [ -z "$cur" ]; then row Mods "$lbl" "File missing" warn
@@ -42,6 +45,7 @@ while IFS='=' read -r k v; do
     case "$k" in "Version Number"*) ver=${v# } ;; esac
 done < /fs/mp/Version.inf
 row System "SYNC software" "${ver:-unknown}" info
+row System "Mod Manager" "v6.9" info
 
 pidin info 2>/dev/null | while read -r line; do
     case "$line" in
@@ -88,13 +92,13 @@ fi
 
 tracked "Camera button (portrait)" "$QML/hmisettings/driverassistance/+10inchP/RVCSettings.qml" \
     722ec3d9c8012bbc6fcd269c6d736a7e945680ccf63667b69cc4caff0220789d \
-    61c16f45a8078e52b965ac2e10901eaf8be0c9b7ecf9a3057ec66419890f8b5e \
-    25fae9ae364634984a43a8773793dcb7ebc99f475016edcef4140b544f06f8db
+    61c16f45a8078e52b965ac2e10901eaf8be0c9b7ecf9a3057ec66419890f8b5e:v2 \
+    25fae9ae364634984a43a8773793dcb7ebc99f475016edcef4140b544f06f8db:v1
 tracked "Custom Settings tile (portrait)" "$QML/hmisettings/+10inchP/Settings.qml" \
     75e01a1c3c712df82bbddb688bfffb92144f465e755063062d35071deabcf3fd \
-    4f0c65d8327048ee700215e59108acaa60c9843429724a354f4375d5aa5dfaf5 \
-    f535e5ab53b726fc947321c1d6f3241ed377306f6ad876a97371a24ce717de2a \
-    abf08eea1671667f37d4d5746babc3024be07520ccb65001869b097be540ad48
+    4f0c65d8327048ee700215e59108acaa60c9843429724a354f4375d5aa5dfaf5:v3.1 \
+    f535e5ab53b726fc947321c1d6f3241ed377306f6ad876a97371a24ce717de2a:v2 \
+    abf08eea1671667f37d4d5746babc3024be07520ccb65001869b097be540ad48:v1
 
 # switchedoff <settings file>: true if the mod's own on/off switch is off
 switchedoff() { [ -f "$1" ] && grep '"on" *: *false' "$1" >/dev/null 2>&1; }
@@ -102,7 +106,8 @@ switchedoff() { [ -f "$1" ] && grep '"on" *: *false' "$1" >/dev/null 2>&1; }
 # Gauges: the clock file (v0.9 adds the Status Bar Icons clock/temp switches)
 cur=$(sha "$QML/hmihome/+10inchP/StatusbarCenterContent.qml")
 case "$cur" in
-    28807a38495a48a47af1fd5580f2556e598066b1bdbc29f8c6bae5c4841c14c5) gv="Installed (v0.15)"; gs=ok ;;
+    04705ce5ffce4d692b68762c552504d44061e808c3da37b9bcab1d52210adfb0) gv="Installed (v0.15.1)"; gs=ok ;;
+    28807a38495a48a47af1fd5580f2556e598066b1bdbc29f8c6bae5c4841c14c5) gv="Installed (v0.15, Wi-Fi bug: update)"; gs=warn ;;
     de51ffe1faae26e66ae7a6e8ff37d4530c825925d9398d9db6c22d12530d36f3) gv="Installed (v0.14)"; gs=ok ;;
     319a79d4952fedcf848085040a5db10a5f7234288fb360c3904475f7645017ff) gv="Installed (v0.13)"; gs=ok ;;
     e51f0d93fe4cb7fb8ad6367511c3985780de0936405077fbba8ba18979d9285e) gv="Installed (v0.12)"; gs=ok ;;
@@ -130,9 +135,22 @@ SP_V12=113e0d6fc91d9bf8ba46971cd9a2a1a8af93a8ccaa1b923cf26adca3d2a4e98f
 ST_V12=3d37eb163b17c610aed67ed96c079f30286714b6041a22e55e0090032fd7a242
 SP_STOCK=8126871bf51a5b52860f31c3e7def0df37ce5f42067739edb92d8ae208dd3d52
 ST_STOCK=26146158292219735bc217677a86c941ceee2ae4940dbb5b0e9d4c32926b7290
+# v6.7: the version comes from its page, plus the shared clock file for the v1.7 point releases
+sv="Installed"
+case "$(sha "$QML/hmisettings/customsettings/StatusBarIcons.qml")" in
+    9a6d49e019b17c5eb9fae5528c72fb12a063d787278b68866663055ebb2a736f)
+        case "$cur" in
+            04705ce5ffce4d692b68762c552504d44061e808c3da37b9bcab1d52210adfb0) sv="Installed (v1.7.4)" ;;
+            28807a38495a48a47af1fd5580f2556e598066b1bdbc29f8c6bae5c4841c14c5) sv="Installed (v1.7.3)" ;;
+            de51ffe1faae26e66ae7a6e8ff37d4530c825925d9398d9db6c22d12530d36f3) sv="Installed (v1.7.2)" ;;
+            319a79d4952fedcf848085040a5db10a5f7234288fb360c3904475f7645017ff) sv="Installed (v1.7)" ;;
+            *) sv="Installed (v1.7.x)" ;;
+        esac ;;
+    eb539041c2d0a6859e229889ddc401b8230a77fac25bbc1b0742fad2c2c2c351) sv="Installed (v1.6)" ;;
+esac
 if [ "$sp" = "$SP_MOD" ] && [ "$st" = "$ST_MOD" ]; then
-    if switchedoff /fs/rwdata/statusbar-icons/config.json; then row Mods "Status Bar Icons" "Installed, switched off" info sbi /fs/rwdata/statusbar-icons/config.json
-    else row Mods "Status Bar Icons" "Installed" ok sbi /fs/rwdata/statusbar-icons/config.json; fi
+    if switchedoff /fs/rwdata/statusbar-icons/config.json; then row Mods "Status Bar Icons" "$sv, switched off" info sbi /fs/rwdata/statusbar-icons/config.json
+    else row Mods "Status Bar Icons" "$sv" ok sbi /fs/rwdata/statusbar-icons/config.json; fi
 elif [ "$sp" = "$SP_V12" ] && [ "$st" = "$ST_V12" ]; then
     if switchedoff /fs/rwdata/statusbar-icons/config.json; then row Mods "Status Bar Icons" "Installed (older version), switched off" info sbi /fs/rwdata/statusbar-icons/config.json
     else row Mods "Status Bar Icons" "Installed (older version)" ok sbi /fs/rwdata/statusbar-icons/config.json; fi
@@ -148,13 +166,27 @@ fi
 CR=$(printf '\r')
 for conf in /fs/rwdata/modmanager/mods.d/*.conf; do
     [ -f "$conf" ] || continue
-    id=; label=; settings=; check=
+    id=; label=; settings=; check=; version=
     while IFS='=' read -r k v; do
         v=${v%"$CR"}
         case "$k" in
-            id) id=$v ;; label) label=$v ;; settings) settings=$v ;; check) check=$v ;;
+            id) id=$v ;; label) label=$v ;; settings) settings=$v ;; check) check=$v ;; version) version=$v ;;
         esac
     done < "$conf"
+    case "$version" in *'|'*) version= ;; esac
+    [ ${#version} -le 20 ] || version=
+    # our own Mods button: the version comes from its menu bar file, whatever the registration says
+    if [ "$id" = menubar-mods ]; then
+        case "$(sha /fs/mp/fordhmi/imports/Hmi/Ford/+10inchP/MenuBar.qml)" in
+            0e2a702a8dc0581cf38df86b117de30f53dade2463adae61e143e371e09fda8a) version=v1.4.2 ;;
+            29c3537124d0f75a327a2b88bcb9bb1b0561aca5b502689f0d48749ecc84aff9) version="v1.4.1, older" ;;
+            d715161788a599aadc0cf6408189a6ff93bceaa954b41a00695398f016c44053) version=v1.3.1 ;;
+            c430ccc725e7048396001ab85ba8b96709100e54c8e334b2352d114be6f3d4b1) version="v1.2, older" ;;
+            8beea6c65012b235931bba11a6872feee1c5a55e6d69b24a736b80a580188858) version="v1.1, older" ;;
+            9d27e3682ccf729030ab64ce0d499342bc67f27d31c63e5d72efccac0570f456) version="v1, older" ;;
+        esac
+    fi
+    inst="Installed"; [ -n "$version" ] && inst="Installed ($version)"
     base=${conf##*/}; base=${base%.conf}
     ok=1
     case "$id" in ''|*[!a-z0-9-]*|gauges|sbi) ok=0 ;; esac
@@ -171,9 +203,9 @@ for conf in /fs/rwdata/modmanager/mods.d/*.conf; do
     if [ -n "$check" ] && [ ! -e "$check" ]; then
         row Mods "$label" "Registered, files missing" warn
     elif switchedoff "$settings"; then
-        row Mods "$label" "Installed, switched off" info "$id" "$settings"
+        row Mods "$label" "$inst, switched off" info "$id" "$settings"
     else
-        row Mods "$label" "Installed" ok "$id" "$settings"
+        row Mods "$label" "$inst" ok "$id" "$settings"
     fi
 done
 

@@ -14,11 +14,14 @@ if command -v instutility >/dev/null 2>&1; then
     [ -p "$FIFO" ] && kill -0 "$UIPID" 2>/dev/null && UI=1
 fi
 say() { [ "$UI" = 1 ] && kill -0 "$UIPID" 2>/dev/null && printf '%s\n' "$*" > "$FIFO"; }
+rm -f /fs/tmpfs/ro-last.txt
 sh "$D/job.sh"   # the job runs from the stick (it finds the stick by its own folder)
 sync; sync
 if [ "$UI" = 1 ]; then
     say "PROGRESS 100"
-    say "Finished. Nothing on SYNC was changed. Remove the USB to restart SYNC."
+    M="Finished."
+    [ -f /fs/tmpfs/ro-last.txt ] && read -r M < /fs/tmpfs/ro-last.txt
+    say "$M Remove the USB to restart SYNC."
     while [ -e "$USBROOT/SyncMyMod" ]; do sleep 1; done
     if kill -0 "$UIPID" 2>/dev/null; then printf 'REBOOT\n' > "$FIFO" & sleep 8; fi
     shutdown -S reboot

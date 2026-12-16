@@ -1,4 +1,14 @@
-gauges-10p v0.15 - Gauges for the 10" portrait SYNC 3
+gauges-10p v0.15.1 - Gauges for the 10" portrait SYNC 3
+
+v0.15.1: fixes v0.15 switching SYNC's Wi-Fi off. Its "Wi-Fi off and back on"
+step switched Wi-Fi off but could not switch it back on, and did it again
+whenever Wi-Fi was turned on before the gauge box connected. That step is gone;
+nothing in the gauges touches the Wi-Fi switch now. What still runs after a
+cold start (gauges from the box, no data yet): at 20 s, if STGauge is in SYNC's
+own network list, it is joined (no screen change; tried twice). The search step
+(Ford's network search at 100 s, which can open Ford's Wi-Fi screen) only runs
+with "wifiFix":"search" in /fs/rwdata/gauge/config.json. Updates Mod Manager to
+status v6.8. Same clock file as Status Bar Icons v1.7.4.
 
 v0.15: after a cold start SYNC sometimes gives up on the gauge box (it wakes
 before the box has power) and doesn't retry for minutes. While the gauges use

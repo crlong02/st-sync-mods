@@ -8,12 +8,12 @@ import hashlib, os, re, shutil, zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NAMES = {
     "custom-settings": "custom-settings-10p-v3.1-usb",
-    "gauges": "gauges-10p-v0.15-usb",
-    "statusbar-icons": "statusbar-icons-10p-v1.7.3-usb",
-    "menubar-mods": "menubar-mods-10p-v1.3.1-usb",
-    "mod-manager": "mod-manager-10p-v6.7-usb",
-    "backup-mods": "backup-mods-v2-usb",
-    "restore-mods": "restore-mods-v2.1-usb",
+    "gauges": "gauges-10p-v0.15.1-usb",
+    "statusbar-icons": "statusbar-icons-10p-v1.7.4-usb",
+    "menubar-mods": "menubar-mods-10p-v1.4.2-usb",
+    "mod-manager": "mod-manager-10p-v6.9-usb",
+    "backup-mods": "backup-mods-v3-usb",
+    "restore-mods": "restore-mods-v2.2-usb",
 }
 LIB = open(os.path.join(ROOT, "lib", "chg.sh")).read().rstrip("\n")
 out_root = os.path.join(ROOT, "build")

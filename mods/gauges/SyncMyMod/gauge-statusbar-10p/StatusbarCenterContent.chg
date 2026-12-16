@@ -1,4 +1,4 @@
-CHG1 af530c1368962f5c436cf32fa7102f811b258f2d82e93018b90c6495ac61ffc6 28807a38495a48a47af1fd5580f2556e598066b1bdbc29f8c6bae5c4841c14c5
+CHG1 af530c1368962f5c436cf32fa7102f811b258f2d82e93018b90c6495ac61ffc6 04705ce5ffce4d692b68762c552504d44061e808c3da37b9bcab1d52210adfb0
 K 10
 A 7
 
@@ -106,7 +106,7 @@ S 1
 A 1
             enabled: statusBar_centerContent.sbiClock
 K 7
-A 667
+A 644
 
     // --- statusbar-icons-10p v1: show/hide status bar icons ---------------
     // Settings: /fs/rwdata/statusbar-icons/config.json, written by
@@ -400,7 +400,7 @@ A 667
                 gaugeBoostUnit = c.boost === "bar" ? "bar" : "psi"
                 gaugeTempUnit = c.temp === "C" ? "C" : "F"
                 gaugeSrc = c.src === "box" ? "box" : "file"
-                gaugeWifiFix = (c.wifiFix === false || c.wifiFix === "off") ? "off" : (c.wifiFix === "quiet" ? "quiet" : "auto")
+                gaugeWifiFix = (c.wifiFix === false || c.wifiFix === "off") ? "off" : (c.wifiFix === "search" ? "search" : "auto")
                 gaugeWarn = (c.warn && typeof c.warn === "object") ? c.warn : ({})
                 gaugeWarnOn = (c.warnOn === true)      // off until turned on from the Gauges page
                 // the Gauges page sets peakReset to a new number to clear the peaks
@@ -591,15 +591,16 @@ A 667
     // STGauge and then not retry for minutes. While the gauges use the box ("src":"box"),
     // Wi-Fi is on and no box data has arrived since the engine started, this tries, in order:
     //   20 s: join STGauge if SYNC's own network list has it (no screen change), twice, 15 s apart
-    //   60 s: Wi-Fi off and back on (makes SYNC search again)
-    //  100 s: Ford's network search for 2 s, then cancel it; if that opened Ford's Wi-Fi
-    //         screen, go back (up to 3 steps) to where you were
-    // It never runs while SYNC is connecting, when Wi-Fi is switched off, or once data arrives,
-    // and runs once per engine start. config.json "wifiFix": "quiet" = no search step,
-    // "off" (or false) = never. What it did: /fs/rwdata/gauge/wifi-debug.txt.
+    //  100 s: only with config.json "wifiFix": "search": Ford's network search for 2 s, then
+    //         cancel it; if that opened Ford's Wi-Fi screen, go back (up to 3 steps)
+    // v0.15.1: the v0.15 Wi-Fi off/on step is gone. Switching off worked but switching back
+    // on did not, and it switched Wi-Fi off again whenever it was turned on with no box data.
+    // This code never touches the Wi-Fi switch. It never runs while SYNC is connecting, when
+    // Wi-Fi is switched off, or once data arrives, and runs once per engine start.
+    // "wifiFix": "off" (or false) = never. What it did: /fs/rwdata/gauge/wifi-debug.txt.
     property string gaugeWifiFix: "auto"
     property double _wStart: 0       // first check after the engine started
-    property int _wStage: 0          // 0 join, 1 off/on, 2 search, 3 stop search, 9 done
+    property int _wStage: 0          // 0 join, 2 search, 3 stop search, 9 done
     property double _wNext: 0
     property int _wJoins: 0
     property bool _wTurnOn: false
@@ -612,7 +613,6 @@ A 667
     function _wReset() {
         _wStart = 0; _wStage = 0; _wNext = 0; _wJoins = 0
         _wBackLeft = 0; _wDomBefore = undefined
-        // a Wi-Fi off/on left half done is finished first (_wTurnOn stays)
     }
     Item {
         visible: false; width: 0; height: 0
@@ -661,7 +661,7 @@ A 667
         l.push("+" + secs + "s " + s)
         var t = ""
         while (l.length > 0) {
-            t = new Date().toISOString() + " gauges v0.15\n" + l.join("\n") + "\n"
+            t = new Date().toISOString() + " gauges v0.15.1\n" + l.join("\n") + "\n"
             if (t.length <= 2000) break
             l.shift()
         }
@@ -678,19 +678,6 @@ A 667
         var now = Date.now()
         // the start state is written with the first step (no file write on a normal start)
         if (_wStart === 0) { _wStart = now; _wLines = ["+0s engine on: " + _wState()] }
-        // finish a Wi-Fi off/on: switch it back on (retry every 3 s, up to 10 times)
-        if (_wTurnOn) {
-            if (_wOn()) { _wTurnOn = false; _wNext = now + 30000; _wNote("Wi-Fi back on: " + _wState()) }
-            else if (now >= _wNext) {
-                if (_wOnTries >= 10) { _wTurnOn = false; _wNote("could not switch Wi-Fi back on") }
-                else {
-                    _wOnTries++
-                    try { _hmiSettings.controller.sendWifiEnabled(AL2HMIBridge.WifiSource.WifiOn) } catch (e) { _wNote("Wi-Fi on failed: " + e) }
-                    _wNext = now + 3000
-                }
-            }
-            return
-        }
         // after the search: leave Ford's Wi-Fi screen if the search opened it
         if (_wBackLeft > 0) {
             if (now < _wNext) return
@@ -737,26 +724,16 @@ A 667
                     _wNote("join STGauge #" + _wJoins + " (saved password " + a[6] + "): " + _wState())
                 } catch (e) { _wNote("join failed: " + e) }
                 _wNext = now + 15000
-                if (_wJoins >= 2) _wStage = 1
+                if (_wJoins >= 2) _wStage = 2
             } else if (age >= 40000) {
                 _wNote("STGauge not in SYNC's list: " + _wState())
-                _wStage = 1
+                _wStage = 2
             }
             return
         }
-        if (_wStage === 1) {
-            if (age < 60000) return
-            _wStage = 2
-            _wTurnOn = true
-            _wOnTries = 0
-            _wNext = now + 3000
-            try { _hmiSettings.controller.sendWifiEnabled(AL2HMIBridge.WifiSource.WifiOff); _wNote("Wi-Fi off (back on in 3 s): " + _wState()) }
-            catch (e) { _wTurnOn = false; _wNote("Wi-Fi off failed: " + e) }
-            return
-        }
         if (_wStage === 2) {
+            if (gaugeWifiFix !== "search") { _wNote("done (search step not enabled): " + _wState()); _wStage = 9; return }
             if (age < 100000) return
-            if (gaugeWifiFix === "quiet") { _wNote("gave up (quiet mode): " + _wState()); _wStage = 9; return }
             _wDomBefore = ViewManager.activeDomain
             try { _hmiSettings.controller.refreshWifiNetworks(); _wNote("search started: " + _wState()) }
             catch (e) { _wNote("search failed: " + e); _wStage = 9; return }

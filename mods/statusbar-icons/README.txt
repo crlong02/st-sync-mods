@@ -1,4 +1,7 @@
-statusbar-icons-10p v1.7.3 - Status Bar Icons for the 10" portrait SYNC 3
+statusbar-icons-10p v1.7.4 - Status Bar Icons for the 10" portrait SYNC 3
+
+v1.7.4: clock file = Gauges v0.15.1 (the Wi-Fi off/on step that could leave
+SYNC's Wi-Fi switched off is removed). Updates Mod Manager to status v6.8.
 
 v1.7.3: clock file = Gauges v0.15 (Wi-Fi wake-up after a cold start; gauge
 readout goes back to the large font when it fits). Updates Mod Manager to
