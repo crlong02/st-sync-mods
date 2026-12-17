@@ -1,5 +1,5 @@
 #!/bin/sh
-# gauge-statusbar-10p v0.15.2: configurable gauge readout left of the clock
+# gauge-statusbar-10p v0.15.3: configurable gauge readout left of the clock
 # (hmihome/+10inchP/StatusbarCenterContent.qml), a "Gauges" page and a
 # "Gauge Dash" page (round dials, full page) in Custom Settings
 # (hmisettings/customsettings/). Tapping the status-bar gauges opens the dash.
@@ -20,7 +20,9 @@
 # v0.15.2: when SYNC hasn't scanned (STGauge not in its list at 28 s), Ford's network search
 #       runs for 2 s by default ("wifiFix": "join" turns it off); then STGauge is joined once
 #       it shows. If the search opens Ford's Wi-Fi screen it steps back.
-# Updates Mod Manager's status.sh (v6 to v6.8) to v6.9, which knows v0.15.2.
+# v0.15.3: Gauges page shows a "Tune" line from the gauge box (firmware v0.7.7+, /pcmid).
+#       Status bar file unchanged from v0.15.2.
+# Updates Mod Manager's status.sh (v6 to v6.9) to v6.10, which knows v0.15.3.
 
 HOME_DIR=${1:?usage: install.sh <SyncMyMod dir on USB>}
 USB=$(dirname "$HOME_DIR")
@@ -36,9 +38,9 @@ DASH_SHA=ff301142cd646b88c1c97571ca1e5dacb396e8728637df314588039369b456de
 # older Gauge Dash pages this stick may replace or remove: v0.11.2, v0.11.1, v0.11
 OLD_DASH_SHAS="dba061cf3dada2ae0bed39395e75612a45c28266b48bcd7bc39a10b4e08a011a 3c3c72291cb6d1a2c443070a9f439bd5dc242fd77d2d8dbd4be5e63db4033a55 812c102dd2521e62d8e5e1544ec3fb3cf056c5993d72977446e388c42a5763b9"
 MMS=/fs/rwdata/modmanager/status.sh
-MMS_NEW=c53536efa2ce0779dccfcddbcd5c204a38d5830c3b3435306355aebfc7c4d834   # v6.9
-# v6 to v6.8: replaced by v6.9
-MMS_OLDS="17a14c42b3246d95c758f3cfdf9bcf1dea3d56721535133a979585f7065cde1c 08d17a0332003aeca0ea1db221bec11aac808d280fa5698c4efa4889ce146637 5721137243566795f02cc594ed3a3a1743d152ef6b1c5b6413a00f9237dfeb3d 22c94c138823abb917eca7fb91fbcdd4bb4e8fa5873f8c46d03af648869d459c e33d2560e4c3b0bd6ba8d8c7e5c560fae5cd7f1582c25047ddf4a0b1611c29b4 073748f55a899342fd9b0e692a7e58f50a197073e0335eb5c1d9b108d611b541 9ece0dab05b5ddaf3ce3316d7174e573789b366f409fac8ff3c53cab40c3ca86 dcce910affaff590cb9dc2670dfaa5b4be7becac6918c0478e79c7236bd11c7f 09a19ebca18c41dcbfc968c47cda6f70b9ccf8aef4775d51978127218685efbd 9ff49ffb89e7709dbf6f7b86cef1f9fe26fc961b5ab974bfbee6cb97e1324172"
+MMS_NEW=c6b7f4db590b8b2d0aa135dd4bf25be5536d098896e5770bbec7495c68278049   # v6.10
+# v6 to v6.9: replaced by v6.10
+MMS_OLDS="c53536efa2ce0779dccfcddbcd5c204a38d5830c3b3435306355aebfc7c4d834 17a14c42b3246d95c758f3cfdf9bcf1dea3d56721535133a979585f7065cde1c 08d17a0332003aeca0ea1db221bec11aac808d280fa5698c4efa4889ce146637 5721137243566795f02cc594ed3a3a1743d152ef6b1c5b6413a00f9237dfeb3d 22c94c138823abb917eca7fb91fbcdd4bb4e8fa5873f8c46d03af648869d459c e33d2560e4c3b0bd6ba8d8c7e5c560fae5cd7f1582c25047ddf4a0b1611c29b4 073748f55a899342fd9b0e692a7e58f50a197073e0335eb5c1d9b108d611b541 9ece0dab05b5ddaf3ce3316d7174e573789b366f409fac8ff3c53cab40c3ca86 dcce910affaff590cb9dc2670dfaa5b4be7becac6918c0478e79c7236bd11c7f 09a19ebca18c41dcbfc968c47cda6f70b9ccf8aef4775d51978127218685efbd 9ff49ffb89e7709dbf6f7b86cef1f9fe26fc961b5ab974bfbee6cb97e1324172"
 SBI_PAGE="$PAGE_DIR/StatusBarIcons.qml"
 BACKUP_DIR=/fs/rwdata/gauge-statusbar-10p
 BACKUP="$BACKUP_DIR/factory-StatusbarCenterContent.qml"
@@ -46,9 +48,9 @@ CFG_DIR=/fs/rwdata/gauge
 CFG="$CFG_DIR/config.json"
 STOCK_SHA=af530c1368962f5c436cf32fa7102f811b258f2d82e93018b90c6495ac61ffc6
 MOD_SHA=0aeb840c329302616a19130137ad3da1e2da8cc3f352a988edd39e9b7a8c3fad   # v0.15.2
-PAGE_SHA=c466d8e8a4370d7dac5ec535f49f84e9a3074580144eba148e1b6b524df62f97
+PAGE_SHA=680d234cb671c4a1de29b678b165d23eb99bf2e8afbe990b1726243f83774a54
 # older Gauges pages this stick may replace or remove: v0.10, v0.5-v0.9 page
-OLD_PAGE_SHAS="7477dc8b0c1088371aa328ce972ca5eeae42ad53ddb057b0220e1dc9fc2c66a5 00c4eeeda2bde0bd116c982e7d481f457726cf907cb4f1458ae75ef05f7a2a0c 08bcd72a73720f3b18d41035336dfa348b8dae2feda4c57fc557b30ba4f97a0d"
+OLD_PAGE_SHAS="c466d8e8a4370d7dac5ec535f49f84e9a3074580144eba148e1b6b524df62f97 7477dc8b0c1088371aa328ce972ca5eeae42ad53ddb057b0220e1dc9fc2c66a5 00c4eeeda2bde0bd116c982e7d481f457726cf907cb4f1458ae75ef05f7a2a0c 08bcd72a73720f3b18d41035336dfa348b8dae2feda4c57fc557b30ba4f97a0d"
 PEAKS="$CFG_DIR/peaks.json"
 DBG="$CFG_DIR/dash-debug.txt"
 WDBG="$CFG_DIR/wifi-debug.txt"   # v0.15: what the Wi-Fi wake-up did (a QML PUT cannot create files)
@@ -58,7 +60,7 @@ OLD_SHAS="04705ce5ffce4d692b68762c552504d44061e808c3da37b9bcab1d52210adfb0 28807
 LOG="$USB/gauge-statusbar-10p.log"
 RUNLOG=/fs/tmpfs/gauge-statusbar-10p.log
 exec >> "$RUNLOG" 2>&1
-echo "=== gauge-statusbar-10p v0.15.2 $(date) ==="
+echo "=== gauge-statusbar-10p v0.15.3 $(date) ==="
 
 FIFO=/fs/tmpfs/status
 UI=0
@@ -103,7 +105,7 @@ fail() { echo "ERROR: $*"; say "ERROR $*"; finish "FAILED: $*. Nothing changed."
 
 ACTION=$(tr -d '\r\n ' < "$PKG/action.txt")
 case "$ACTION" in INSTALL|UNINSTALL) ;; *) fail "action.txt must say INSTALL or UNINSTALL" ;; esac
-say "DEV Gauges (portrait) v0.15.2 - $ACTION"
+say "DEV Gauges (portrait) v0.15.3 - $ACTION"
 say "$ACTION in progress. Keep USB connected."
 say "PROGRESS 10"
 
@@ -174,13 +176,13 @@ if [ "$ACTION" = INSTALL ]; then
         printf '%-2048s' '' > "$WDBG" || fail "cannot create wifi-debug file"
     fi
     chmod 666 "$WDBG"
-    # Mod Manager: older status.sh -> v6.9 so it recognises this version
+    # Mod Manager: older status.sh -> v6.10 so it recognises this version
     MCUR=$(sha "$MMS" 2>/dev/null)
     if inlist "$MCUR" $MMS_OLDS; then
         cp "$MMS" "$MMS.old" && cp "$PKG/status.sh" "$MMS.tmp" && chmod 755 "$MMS.tmp" && mv -f "$MMS.tmp" "$MMS" &&
-            [ "$(sha "$MMS")" = "$MMS_NEW" ] && rm -f "$MMS.old" && echo "updated Mod Manager status.sh to v6.9" ||
+            [ "$(sha "$MMS")" = "$MMS_NEW" ] && rm -f "$MMS.old" && echo "updated Mod Manager status.sh to v6.10" ||
             { [ -f "$MMS.old" ] && mv -f "$MMS.old" "$MMS"; rm -f "$MMS.tmp"; echo "WARNING: Mod Manager status.sh not updated"; }
-    elif [ "$MCUR" = "$MMS_NEW" ]; then echo "Mod Manager status.sh already v6.9"
+    elif [ "$MCUR" = "$MMS_NEW" ]; then echo "Mod Manager status.sh already v6.10"
     else echo "Mod Manager status.sh left alone (${MCUR:-missing})"; fi
     if [ "$CUR" = "$STOCK_SHA" ] && [ "$(sha "$BACKUP" 2>/dev/null)" != "$STOCK_SHA" ]; then
         cp -p "$TARGET" "$BACKUP" && [ "$(sha "$BACKUP")" = "$STOCK_SHA" ] || fail "backup failed"

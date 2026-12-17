@@ -1,5 +1,5 @@
 . "$(dirname "$0")/sim.sh"
-CS=custom-settings-10p-v3.1-usb; G=gauges-10p-v0.15.2-usb; SBI=statusbar-icons-10p-v1.7.5-usb; MB=menubar-mods-10p-v1.4.2-usb; MM=mod-manager-10p-v6.10-usb
+CS=custom-settings-10p-v3.1-usb; G=gauges-10p-v0.15.3-usb; SBI=statusbar-icons-10p-v1.7.5-usb; MB=menubar-mods-10p-v1.4.2-usb; MM=mod-manager-10p-v6.11-usb
 echo "### 1. fresh truck: Custom Settings, Mod Manager, Status Bar Icons, Gauges, Mods button"
 new_truck s1
 for p in $CS $MM $SBI $G $MB; do run $p INSTALL; done; state; mm_rows
@@ -34,14 +34,19 @@ echo "  -> Gauges v0.15.2, Mods button v1.4.2, Mod Manager v6.10"
 for p in $G $MB $MM; do run $p INSTALL; done; state; mm_rows
 echo "  -> rerun all + Status Bar Icons v1.7.5"
 for p in $G $MB $MM $SBI; do run $p INSTALL; done; state; mm_rows
-echo "### 10. same truck, other order: Mod Manager v6.10 first, then Status Bar Icons v1.7.5 (updates the clock), then Gauges v0.15.2"
+echo "### 10. same truck, other order: Mod Manager v6.10 first, then Status Bar Icons v1.7.5 (updates the clock), then Gauges v0.15.3"
 new_truck s10
 for p in $CS mod-manager-10p-v6.6-usb statusbar-icons-10p-v1.7.2-usb gauges-10p-v0.14-usb menubar-mods-10p-v1.3.1-usb gauges-10p-v0.15-usb menubar-mods-10p-v1.4.1-usb mod-manager-10p-v6.8-usb; do run $p INSTALL; done
 for p in $MM $SBI; do run $p INSTALL; done; state; mm_rows; run $G INSTALL; state; mm_rows
 echo "### 11. uninstall everything from 9"
 ROOT=$SIM/s9; for p in $G $SBI $MB $MM $CS; do run $p UNINSTALL; done; state
 echo "  leftovers on rwdata: $(cd $ROOT/fs/rwdata && find . -type f | grep -v -E 'factory-|before-|/Settings.qml$' | tr '\n' ' ')"
-echo "### 14. Cory's truck now (Dec 16 pm): Gauges v0.15.1 + Mods button v1.4.2 + status 6.8; then Gauges v0.15.2"
+echo "### 14. Cory's truck now (Dec 16 pm): Gauges v0.15.1 + Mods button v1.4.2 + status 6.8; then Gauges v0.15.3"
 new_truck s14
 for p in $CS mod-manager-10p-v6.6-usb statusbar-icons-10p-v1.7.2-usb gauges-10p-v0.14-usb menubar-mods-10p-v1.3.1-usb gauges-10p-v0.15-usb menubar-mods-10p-v1.4.1-usb mod-manager-10p-v6.8-usb gauges-10p-v0.15.1-usb $MB; do run $p INSTALL >/dev/null; done; state; mm_rows
 run $G INSTALL; state; mm_rows; run $G INSTALL; run $SBI INSTALL; run $MM INSTALL
+echo "### 15. truck after v0.15.2 (expected Dec 17): then Gauges v0.15.3, Status Bar Icons v1.7.5 rerun"
+new_truck s15
+for p in $CS mod-manager-10p-v6.6-usb statusbar-icons-10p-v1.7.2-usb gauges-10p-v0.14-usb menubar-mods-10p-v1.3.1-usb gauges-10p-v0.15-usb menubar-mods-10p-v1.4.1-usb mod-manager-10p-v6.8-usb gauges-10p-v0.15.1-usb $MB gauges-10p-v0.15.2-usb; do run $p INSTALL >/dev/null; done; state; mm_rows
+run $G INSTALL; state; mm_rows; run $G INSTALL; run $SBI INSTALL; run $MM INSTALL; state; mm_rows
+echo "  uninstall Gauges v0.15.3:"; run $G UNINSTALL; state

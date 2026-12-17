@@ -1,4 +1,10 @@
-gauges-10p v0.15.2 - Gauges for the 10" portrait SYNC 3
+gauges-10p v0.15.3 - Gauges for the 10" portrait SYNC 3
+
+v0.15.3: the Gauges page shows a "Tune" line at the top, read from the gauge
+box (firmware v0.7.7 or newer): the tune's saved name if the box has one, else
+its CVN and calibration ID. It updates every 5 s until the box has read the
+PCM. Hidden if the box isn't reachable or has older firmware. The VIN is not
+shown. The status bar is the same as v0.15.2. Mod Manager status v6.10.
 
 v0.15.2: after a cold start, if SYNC hasn't scanned for networks (STGauge not
 in its own list at 28 s), Ford's network search runs for 2 s and is cancelled -

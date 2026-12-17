@@ -9,6 +9,10 @@ import HmiGuiFramework.Controls 1.0
 // keeps keys this page doesn't show (src, Mod Manager's on, ...) and is padded
 // with spaces, because a QML PUT may not shorten the file.
 // v0.10: warning colours per reading, session peaks with a reset button.
+// v0.15.3: "Tune" line at the top: reads http://192.168.4.1/pcmid (gauge box firmware
+// v0.7.7+) when the page opens and every 5 s until the box says "done". Shows the tune's
+// saved name if the box has one, else its CVN and calibration ID. No VIN (people
+// photograph screens). Hidden if the box can't be reached or has older firmware.
 Item {
     id: root
 
@@ -209,7 +213,48 @@ Item {
     }
 
     // CustomSettings makes a throwaway copy to read the title; only load when opened.
-    onParentLoaderChanged: if (parentLoader) load()
+    onParentLoaderChanged: if (parentLoader) { load(); loadTune() }
+
+    // --- v0.15.3: tune line from the gauge box ---
+    readonly property string pcmidUrl: "http://192.168.4.1/pcmid"
+    property string tuneText: ""        // "" = line hidden
+    property bool tuneDone: false
+    property bool _stopped: false
+    property var _tuneReq: null
+    function tuneLine(r) {
+        if (!r || typeof r !== "object" || typeof r.state !== "string") return ""
+        if (r.state !== "done") return "Tune: reading from the PCM\u2026"
+        var cvn = (r.cvns && r.cvns.length) ? String(r.cvns[0]).toUpperCase() : ""
+        var cal = (r.cal_ids && r.cal_ids.length) ? String(r.cal_ids[0]) : ""
+        if (r.name) return "Tune: " + r.name + (cvn ? " (CVN " + cvn + ")" : "")
+        if (cvn) return "Tune: CVN " + cvn + (cal ? " (cal " + cal + ")" : "")
+        if (cal) return "Tune: cal " + cal + " (the PCM gave no CVN)"
+        return "Tune: the PCM didn't report its IDs"
+    }
+    function loadTune() {
+        if (_stopped || tuneDone) return
+        try {
+            var x = new XMLHttpRequest()
+            _tuneReq = x
+            keep(x)
+            x.onreadystatechange = function() {
+                if (x.readyState !== XMLHttpRequest.DONE) return
+                if (!root || root._stopped) return
+                tuneAbort.stop()
+                var r = null
+                if (x.status === 200) { try { r = JSON.parse(x.responseText) } catch (e) { r = null } }
+                // older firmware answers 404 / not JSON; no box = status 0: hide the line
+                root.tuneText = root.tuneLine(r)
+                root.tuneDone = !!(r && r.state === "done")
+            }
+            x.open("GET", pcmidUrl)
+            x.send()
+            tuneAbort.restart()
+        } catch (e2) { tuneText = "" }
+    }
+    Timer { id: tuneAbort; interval: 3000; onTriggered: { try { if (root._tuneReq) root._tuneReq.abort() } catch (e) { } } }
+    Timer { interval: 5000; repeat: true; running: root.parentLoader !== null && !root.tuneDone && !root._stopped; onTriggered: root.loadTune() }
+    Component.onDestruction: { _stopped = true; try { if (_tuneReq) _tuneReq.abort() } catch (e) { } }
 
     function back() {
         if (parentLoader) {
@@ -246,6 +291,25 @@ Item {
         Column {
             id: contentColumn
             width: parent.width
+
+            Item {
+                visible: root.tuneText !== ""
+                width: contentColumn.width
+                height: visible ? tuneLabel.implicitHeight + 24 : 0
+                Text {
+                    id: tuneLabel
+                    anchors.left: parent.left
+                    anchors.leftMargin: 24
+                    anchors.right: parent.right
+                    anchors.rightMargin: 24
+                    anchors.verticalCenter: parent.verticalCenter
+                    wrapMode: Text.WordWrap
+                    color: UiTheme.palette.fontColor
+                    font.family: UiTheme.styleRoot.fontFamily
+                    font.pixelSize: UiTheme.styleRoot.fontSizeNormal
+                    text: root.tuneText
+                }
+            }
 
             SettingsSwitch {
                 text: "Show gauges in status bar"
