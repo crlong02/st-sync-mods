@@ -1,5 +1,5 @@
 . "$(dirname "$0")/sim.sh"
-CS=custom-settings-10p-v3.1-usb; G=gauges-10p-v0.15.4-usb; SBI=statusbar-icons-10p-v1.7.6-usb; MB=menubar-mods-10p-v1.4.2-usb; MM=mod-manager-10p-v6.12-usb
+CS=custom-settings-10p-v3.1-usb; G=gauges-10p-v0.15.4-usb; SBI=statusbar-icons-10p-v1.7.6-usb; MB=menubar-mods-10p-v1.4.3-usb; MM=mod-manager-10p-v6.12-usb
 echo "### 1. fresh truck: Custom Settings, Mod Manager, Status Bar Icons, Gauges, Mods button"
 new_truck s1
 for p in $CS $MM $SBI $G $MB; do run $p INSTALL; done; state; mm_rows
@@ -43,14 +43,18 @@ ROOT=$SIM/s9; for p in $G $SBI $MB $MM $CS; do run $p UNINSTALL; done; state
 echo "  leftovers on rwdata: $(cd $ROOT/fs/rwdata && find . -type f | grep -v -E 'factory-|before-|/Settings.qml$' | tr '\n' ' ')"
 echo "### 14. Cory's truck now (Dec 16 pm): Gauges v0.15.1 + Mods button v1.4.2 + status 6.8; then Gauges v0.15.3"
 new_truck s14
-for p in $CS mod-manager-10p-v6.6-usb statusbar-icons-10p-v1.7.2-usb gauges-10p-v0.14-usb menubar-mods-10p-v1.3.1-usb gauges-10p-v0.15-usb menubar-mods-10p-v1.4.1-usb mod-manager-10p-v6.8-usb gauges-10p-v0.15.1-usb $MB; do run $p INSTALL >/dev/null; done; state; mm_rows
+for p in $CS mod-manager-10p-v6.6-usb statusbar-icons-10p-v1.7.2-usb gauges-10p-v0.14-usb menubar-mods-10p-v1.3.1-usb gauges-10p-v0.15-usb menubar-mods-10p-v1.4.1-usb mod-manager-10p-v6.8-usb gauges-10p-v0.15.1-usb menubar-mods-10p-v1.4.2-usb; do run $p INSTALL >/dev/null; done; state; mm_rows
 run $G INSTALL; state; mm_rows; run $G INSTALL; run $SBI INSTALL; run $MM INSTALL
 echo "### 15. truck after v0.15.2 (expected Dec 17): then Gauges v0.15.3, Status Bar Icons v1.7.5 rerun"
 new_truck s15
-for p in $CS mod-manager-10p-v6.6-usb statusbar-icons-10p-v1.7.2-usb gauges-10p-v0.14-usb menubar-mods-10p-v1.3.1-usb gauges-10p-v0.15-usb menubar-mods-10p-v1.4.1-usb mod-manager-10p-v6.8-usb gauges-10p-v0.15.1-usb $MB gauges-10p-v0.15.2-usb; do run $p INSTALL >/dev/null; done; state; mm_rows
+for p in $CS mod-manager-10p-v6.6-usb statusbar-icons-10p-v1.7.2-usb gauges-10p-v0.14-usb menubar-mods-10p-v1.3.1-usb gauges-10p-v0.15-usb menubar-mods-10p-v1.4.1-usb mod-manager-10p-v6.8-usb gauges-10p-v0.15.1-usb menubar-mods-10p-v1.4.2-usb gauges-10p-v0.15.2-usb; do run $p INSTALL >/dev/null; done; state; mm_rows
 run $G INSTALL; state; mm_rows; run $G INSTALL; run $SBI INSTALL; run $MM INSTALL; state; mm_rows
 echo "  uninstall Gauges v0.15.3:"; run $G UNINSTALL; state
 echo "### 16. truck now (Dec 17): Gauges v0.15.3; then Gauges v0.15.4, rerun, Status Bar Icons v1.7.6, Mod Manager v6.12"
 new_truck s16
-for p in $CS mod-manager-10p-v6.6-usb statusbar-icons-10p-v1.7.2-usb gauges-10p-v0.14-usb menubar-mods-10p-v1.3.1-usb gauges-10p-v0.15-usb menubar-mods-10p-v1.4.1-usb mod-manager-10p-v6.8-usb gauges-10p-v0.15.1-usb $MB gauges-10p-v0.15.3-usb; do run $p INSTALL >/dev/null; done; state; mm_rows
+for p in $CS mod-manager-10p-v6.6-usb statusbar-icons-10p-v1.7.2-usb gauges-10p-v0.14-usb menubar-mods-10p-v1.3.1-usb gauges-10p-v0.15-usb menubar-mods-10p-v1.4.1-usb mod-manager-10p-v6.8-usb gauges-10p-v0.15.1-usb menubar-mods-10p-v1.4.2-usb gauges-10p-v0.15.3-usb; do run $p INSTALL >/dev/null; done; state; mm_rows
 run $G INSTALL; state; mm_rows; run $G INSTALL; run $SBI INSTALL; run $MM INSTALL; state; mm_rows
+echo "### 17. truck now (Dec 17 pm): Gauges v0.15.4 + Mods button v1.4.2; then Mods button v1.4.3, rerun, uninstall, reinstall"
+new_truck s17
+for p in $CS mod-manager-10p-v6.6-usb statusbar-icons-10p-v1.7.2-usb gauges-10p-v0.14-usb menubar-mods-10p-v1.3.1-usb gauges-10p-v0.15-usb menubar-mods-10p-v1.4.1-usb mod-manager-10p-v6.8-usb gauges-10p-v0.15.1-usb menubar-mods-10p-v1.4.2-usb gauges-10p-v0.15.3-usb $G; do run $p INSTALL >/dev/null; done; state; mm_rows
+run $MB INSTALL; state; mm_rows; run $MB INSTALL; run $MB UNINSTALL; state; mm_rows; run $MB INSTALL; state; mm_rows

@@ -1,4 +1,7 @@
-menubar-mods-10p v1.4.2 - "Mods" button on the 10" portrait bottom menu bar
+menubar-mods-10p v1.4.3 - "Mods" button on the 10" portrait bottom menu bar
+
+v1.4.3: tapping Mods while on a Settings sub-page (e.g. the Wi-Fi list) did nothing; it
+now goes back to the Settings grid first, then opens Custom Settings.
 
 v1.4.2: the Android Auto return log (aa-debug.txt) keeps its last 30 lines
 across restarts, with dates, so taps from an earlier drive are still there

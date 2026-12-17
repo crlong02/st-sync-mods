@@ -1,7 +1,8 @@
-CHG1 47755494bacb02c32c80bce30f06bc5da24fef6e72d847f76a142219f999e978 0e2a702a8dc0581cf38df86b117de30f53dade2463adae61e143e371e09fda8a
+CHG1 47755494bacb02c32c80bce30f06bc5da24fef6e72d847f76a142219f999e978 c35a7d6ec59942f739dcec8c15047eb3decb6b4d556d16cf7e5d90a76c8699c5
 K 12
-A 22
-// menubar-mods-10p v1.4.2 (2026-12-16): adds a "Mods" button between Media and Settings.
+A 23
+// menubar-mods-10p v1.4.3 (2026-12-17): adds a "Mods" button between Media and Settings.
+// v1.4.3: Mods from a Settings sub-page (e.g. the Wi-Fi list) goes back to the Settings grid first.
 // v1.4: Android Auto return test. Tapping the Android Auto button from a Ford screen makes
 //       Ford's activateModule() open Android Auto's launcher. Long press the Android Auto
 //       button to pick how it goes back (saved in /fs/rwdata/menubar-mods-10p/aa.json):
@@ -24,7 +25,7 @@ A 22
 // widths and the selection highlight count one extra slot.
 //
 K 9
-A 274
+A 273
 
     // --- menubar-mods-10p ----------------------------------------------------
     property bool _modsOn: true                  // Mod Manager switch (missing/unreadable file = on)
@@ -90,10 +91,9 @@ A 274
 
     property int _modsOpenTries: 0
     function modsOpen() {
-        var s = _modsSettings()
-        if (ViewManager.activeDomain === HmiGui.SettingsDomain && s) {
-            s.openCustomSettings(); modsActive = true; return
-        }
+        // v1.4.3: always go through the Settings button's own request first. From a
+        // Settings sub-page (e.g. the Wi-Fi list) that returns to the Settings grid;
+        // opening Custom Settings directly left it loading behind the sub-page.
         root.moduleRequest(HmiGui.SettingsDomain, _modsSettingsRootView)
         _modsLastSearch = 0
         _modsOpenTries = 0
@@ -131,7 +131,7 @@ A 274
         interval: 100; repeat: true
         onTriggered: {
             root._modsOpenTries++
-            if (ViewManager.activeDomain === HmiGui.SettingsDomain) {
+            if (ViewManager.activeDomain === HmiGui.SettingsDomain && root._modsOpenTries >= 2) {
                 root._modsLastSearch = 0
                 var s = root._modsSettings()
                 if (s) { s.openCustomSettings(); root.modsActive = true; stop(); return }
