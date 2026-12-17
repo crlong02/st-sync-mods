@@ -334,7 +334,7 @@ fi
 # --- make /fs/mp writable (same method as the FMods installers) -----------
 say "PROGRESS 30"
 /bin/mount | while read dev on mp rest; do
-    case "$dev" in /fs/images/overlay*) /bin/umount /fs/mp || exit 1 ;; esac
+    case "$dev" in /fs/images/overlay*) /bin/umount /fs/mp 2>/dev/null || { echo "overlay $dev busy (ModSync?): forcing it off; SYNC restarts at the end"; /bin/umount -f /fs/mp; } || exit 1 ;; esac
 done || fail "cannot remove overlay mount"
 RW=1
 /bin/mount -uw /fs/mp || fail "cannot make /fs/mp writable"

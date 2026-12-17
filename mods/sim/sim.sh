@@ -13,7 +13,7 @@ STUB=$SIM/stub
 mkdir -p $STUB
 printf '#!/bin/sh\nexit 0\n' > $STUB/remount_ro.sh; chmod +x $STUB/remount_ro.sh
 printf '#!/bin/sh\n[ "$1" = "-uw" ] && exit 0\nexit 0\n' > $STUB/mount; chmod +x $STUB/mount
-printf '#!/bin/sh\nexit 0\n' > $STUB/umount; chmod +x $STUB/umount
+printf '#!/bin/sh\n[ "$SIM_BUSY" = 1 ] && [ "$1" != -f ] && { echo "umount: Resource busy" >&2; exit 1; }\nexit 0\n' > $STUB/umount; chmod +x $STUB/umount
 
 H() { echo "$ROOT/fs/mp/fordhmi"; }
 sha() { sha256sum "$1" 2>/dev/null | cut -c1-8; }
