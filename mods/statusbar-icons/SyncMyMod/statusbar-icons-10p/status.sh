@@ -1,5 +1,5 @@
 #!/bin/sh
-# Mod Manager v6.9 status collector (v6.9: knows gauges v0.15.2; v6.8: knows gauges v0.15.1; v6.7: every mod of ours shows its version; v6.6: knows gauges v0.15; v6.5: Gauges and Status Bar Icons share the clock file, so the Gauges row also needs the Gauges page) (read-only). Called from the Mod Manager page
+# Mod Manager v6.11 status collector (v6.11: knows gauges v0.15.4; v6.10: knows gauges v0.15.3 (Gauges page with the tune line); v6.9: knows gauges v0.15.2; v6.8: knows gauges v0.15.1; v6.7: every mod of ours shows its version; v6.6: knows gauges v0.15; v6.5: Gauges and Status Bar Icons share the clock file, so the Gauges row also needs the Gauges page) (read-only). Called from the Mod Manager page
 # through FMods qml2shell:  sh /fs/rwdata/modmanager/status.sh <token>
 # Writes /fs/tmpfs/modmanager.txt as lines:  section|label|value|state[|switch-id|settings-file]
 # (switch-id + settings-file: the page shows a live on/off toggle on that row).
@@ -45,7 +45,7 @@ while IFS='=' read -r k v; do
     case "$k" in "Version Number"*) ver=${v# } ;; esac
 done < /fs/mp/Version.inf
 row System "SYNC software" "${ver:-unknown}" info
-row System "Mod Manager" "v6.10" info
+row System "Mod Manager" "v6.12" info
 
 pidin info 2>/dev/null | while read -r line; do
     case "$line" in
@@ -106,7 +106,10 @@ switchedoff() { [ -f "$1" ] && grep '"on" *: *false' "$1" >/dev/null 2>&1; }
 # Gauges: the clock file (v0.9 adds the Status Bar Icons clock/temp switches)
 cur=$(sha "$QML/hmihome/+10inchP/StatusbarCenterContent.qml")
 case "$cur" in
-    0aeb840c329302616a19130137ad3da1e2da8cc3f352a988edd39e9b7a8c3fad) gv="Installed (v0.15.2)"; gs=ok ;;
+    41d489b488be107600b03c2a1910411ff26fb792f29036bc35cc623ff801b067) gv="Installed (v0.15.4)"; gs=ok ;;
+    0aeb840c329302616a19130137ad3da1e2da8cc3f352a988edd39e9b7a8c3fad) gv="Installed (v0.15.2)"; gs=ok
+        # v0.15.3 changed only the Gauges page (tune line)
+        [ "$(sha "$QML/hmisettings/customsettings/Gauges.qml")" = 680d234cb671c4a1de29b678b165d23eb99bf2e8afbe990b1726243f83774a54 ] && gv="Installed (v0.15.3)" ;;
     04705ce5ffce4d692b68762c552504d44061e808c3da37b9bcab1d52210adfb0) gv="Installed (v0.15.1)"; gs=ok ;;
     28807a38495a48a47af1fd5580f2556e598066b1bdbc29f8c6bae5c4841c14c5) gv="Installed (v0.15, Wi-Fi bug: update)"; gs=warn ;;
     de51ffe1faae26e66ae7a6e8ff37d4530c825925d9398d9db6c22d12530d36f3) gv="Installed (v0.14)"; gs=ok ;;
@@ -141,6 +144,7 @@ sv="Installed"
 case "$(sha "$QML/hmisettings/customsettings/StatusBarIcons.qml")" in
     9a6d49e019b17c5eb9fae5528c72fb12a063d787278b68866663055ebb2a736f)
         case "$cur" in
+            41d489b488be107600b03c2a1910411ff26fb792f29036bc35cc623ff801b067) sv="Installed (v1.7.6)" ;;
             0aeb840c329302616a19130137ad3da1e2da8cc3f352a988edd39e9b7a8c3fad) sv="Installed (v1.7.5)" ;;
             04705ce5ffce4d692b68762c552504d44061e808c3da37b9bcab1d52210adfb0) sv="Installed (v1.7.4)" ;;
             28807a38495a48a47af1fd5580f2556e598066b1bdbc29f8c6bae5c4841c14c5) sv="Installed (v1.7.3)" ;;

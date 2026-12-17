@@ -1,5 +1,6 @@
-restore-mods v2.4
+restore-mods v2.5
 
+v2.5: also puts back Mod Manager status script v6.11.
 v2.4: also puts back Mod Manager status script v6.10.
 v2.3: also puts back Mod Manager status script v6.9.
 v2.2: the progress bar moves folder by folder; puts back Mod Manager status

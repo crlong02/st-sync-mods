@@ -1,4 +1,10 @@
-gauges-10p v0.15.3 - Gauges for the 10" portrait SYNC 3
+gauges-10p v0.15.4 - Gauges for the 10" portrait SYNC 3
+
+v0.15.4: the cold-start network search is left to finish (12 s) instead of
+being cancelled after 2 s. On 12-17 the cancelled search filled SYNC's list but
+SYNC never connected; a scan opened by hand that ran to the end always did. If
+SYNC still isn't connected 8 s after the search, STGauge is joined. Mod Manager
+status v6.11. Same clock file as Status Bar Icons v1.7.6.
 
 v0.15.3: the Gauges page shows a "Tune" line at the top, read from the gauge
 box (firmware v0.7.7 or newer): the tune's saved name if the box has one, else

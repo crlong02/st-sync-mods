@@ -1,4 +1,4 @@
-CHG1 af530c1368962f5c436cf32fa7102f811b258f2d82e93018b90c6495ac61ffc6 0aeb840c329302616a19130137ad3da1e2da8cc3f352a988edd39e9b7a8c3fad
+CHG1 af530c1368962f5c436cf32fa7102f811b258f2d82e93018b90c6495ac61ffc6 41d489b488be107600b03c2a1910411ff26fb792f29036bc35cc623ff801b067
 K 10
 A 7
 
@@ -106,7 +106,7 @@ S 1
 A 1
             enabled: statusBar_centerContent.sbiClock
 K 7
-A 665
+A 678
 
     // --- statusbar-icons-10p v1: show/hide status bar icons ---------------
     // Settings: /fs/rwdata/statusbar-icons/config.json, written by
@@ -592,9 +592,12 @@ A 665
     // Wi-Fi is on and no box data has arrived since the engine started, this tries, in order:
     //   20 s: join STGauge if SYNC's own network list has it (no screen change), twice, 15 s apart
     //   28 s: if STGauge still isn't in SYNC's list (SYNC hasn't scanned), run Ford's network
-    //         search for 2 s, then cancel it; if that opened Ford's Wi-Fi screen, go back (up to
-    //         3 steps). After the search, join STGauge once it shows in the list (up to 30 s).
-    //         If the joins ran but SYNC still isn't connected, the search runs at 50 s.
+    //         search and let it finish (12 s; SYNC connects on its own at the end of a scan),
+    //         then close it; if Ford's Wi-Fi screen opened, go back (up to 3 steps). If SYNC
+    //         still isn't connected 8 s later, join STGauge (10 s apart, up to ~50 s after the
+    //         search). If the joins at 20 s ran but SYNC still isn't connected, the search runs at 50 s.
+    // v0.15.4: the search is no longer cancelled after 2 s (12-17: the cancelled search filled
+    //          SYNC's list but SYNC never connected, and the joins after it were ignored).
     // v0.15.2: the search runs by default and early (v0.15.1 had it off; it ran at 100 s).
     // v0.15.1: the v0.15 Wi-Fi off/on step is gone. This code never touches the Wi-Fi switch.
     // It never runs while SYNC is connecting, when Wi-Fi is switched off, or once data arrives,
@@ -604,6 +607,8 @@ A 665
     property double _wStart: 0       // first check after the engine started
     property int _wStage: 0          // 0 join, 2 search, 3 stop search, 4 join after search, 9 done
     property double _wSearchAt: 0    // when the search ran (v0.15.2)
+    property double _wJoinAfter: 0   // first join after the search (v0.15.4)
+    property bool _wMidNoted: false  // "search running" logged once (v0.15.4)
     property double _wNext: 0
     property int _wJoins: 0
     property bool _wTurnOn: false
@@ -614,7 +619,7 @@ A 665
     property var _wLogReq: null
     on_GaugeRunningChanged: if (_gaugeRunning) _wReset()
     function _wReset() {
-        _wStart = 0; _wStage = 0; _wNext = 0; _wJoins = 0; _wSearchAt = 0
+        _wStart = 0; _wStage = 0; _wNext = 0; _wJoins = 0; _wSearchAt = 0; _wJoinAfter = 0; _wMidNoted = false
         _wBackLeft = 0; _wDomBefore = undefined
     }
     Item {
@@ -664,7 +669,7 @@ A 665
         l.push("+" + secs + "s " + s)
         var t = ""
         while (l.length > 0) {
-            t = new Date().toISOString() + " gauges v0.15.2\n" + l.join("\n") + "\n"
+            t = new Date().toISOString() + " gauges v0.15.4\n" + l.join("\n") + "\n"
             if (t.length <= 2000) break
             l.shift()
         }
@@ -696,14 +701,21 @@ A 665
             return
         }
         if (_wStage === 9) return
-        // the search runs 2 s, then is cancelled (even if SYNC joined meanwhile)
+        // v0.15.4: the search is left to run for 12 s (or until SYNC joins), then closed
         if (_wStage === 3) {
             if (now < _wNext) return
+            var joinedNow = _wJoined() || _gGoodAt >= _wStart
+            if (!joinedNow && now - _wSearchAt < 12000) {
+                if (!_wMidNoted && now - _wSearchAt >= 6000) { _wMidNoted = true; _wNote("search running: " + _wState()) }
+                _wNext = now + 1000
+                return
+            }
             try { _hmiSettings.controller.stopWifiListUpdate() } catch (e) { }
-            _wNote("search stopped: " + _wState())
+            _wNote((joinedNow ? "joined during the search: " : "search ended after 12 s: ") + _wState())
             _wStage = 4
             _wBackLeft = 3
             _wNext = now + 1000
+            _wJoinAfter = now + 8000
             return
         }
         if (gaugeWifiFix === "off" || gaugeSrc !== "box" || !gaugeOn) return
@@ -742,12 +754,13 @@ A 665
             try { _hmiSettings.controller.refreshWifiNetworks(); _wNote("search started: " + _wState()) }
             catch (e) { _wNote("search failed: " + e); _wStage = 9; return }
             _wStage = 3
-            _wNext = now + 2000
+            _wNext = now + 1000
             return
         }
         // after the search: SYNC usually joins on its own; if not, join STGauge once it shows
         if (_wStage === 4) {
-            if (now - _wSearchAt > 32000) { _wNote("gave up: " + _wState()); _wStage = 9; return }
+            if (now - _wSearchAt > 50000) { _wNote("gave up: " + _wState()); _wStage = 9; return }
+            if (now < _wJoinAfter) return
             var s = _wFind()
             if (s && _wJoins < 4) {
                 _wJoins++
