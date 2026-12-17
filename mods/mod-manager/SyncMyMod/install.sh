@@ -1,6 +1,8 @@
 #!/bin/sh
-# mod-manager-10p v6.12 (status.sh 6.11: knows gauges v0.15.4; 6.10: knows gauges v0.15.3; 6.9: knows gauges v0.15.2; 6.8: knows gauges v0.15.1, every mod of ours shows its version; 6.6: knows gauges v0.15; 6.5: the clock file is shared with Status Bar Icons): adds a "Mod Manager" page to the FMods Custom Settings menu.
+# mod-manager-10p v7.0 (Mods hub: ModsHub.qml, a tabbed page the Mods button v1.5 opens; ModManager.qml
+#   v7 draws the hub's Installed and System tabs; status.sh 7.0. 6.12/status.sh 6.11: knows gauges v0.15.4; 6.10: knows gauges v0.15.3; 6.9: knows gauges v0.15.2; 6.8: knows gauges v0.15.1, every mod of ours shows its version; 6.6: knows gauges v0.15; 6.5: the clock file is shared with Status Bar Icons): adds a "Mod Manager" page to the FMods Custom Settings menu.
 #   ModManager.qml -> /fs/mp/fordhmi/qml/hmisettings/customsettings/
+#   ModsHub.qml    -> /fs/mp/fordhmi/qml/hmisettings/ (v7: the Mods hub; not a Custom Settings page itself)
 #   status.sh      -> /fs/rwdata/modmanager/
 #   icon_mod_wrench_*.png -> themes/ford-10P-MY20/icons/{day,night}/50x50/settings/ (new files)
 # Both are NEW files (no factory file is replaced). action.txt = INSTALL or UNINSTALL.
@@ -13,17 +15,19 @@ export PATH
 
 PAGE_DIR=/fs/mp/fordhmi/qml/hmisettings/customsettings
 PAGE="$PAGE_DIR/ModManager.qml"
+HUB=/fs/mp/fordhmi/qml/hmisettings/ModsHub.qml
+HUB_SHA=3a9a7b31ae9fad669ebad7a6c5f65e504fa1c3be53ad3ff97a05354c92c0e7f2
 SCRIPT_DIR=/fs/rwdata/modmanager
 SCRIPT="$SCRIPT_DIR/status.sh"
-PAGE_SHA=bb28a6148eb3db3d707d3e8a28f06fe82f881b9672246765331e06e28faf5ef6
-OLD_PAGE_SHAS="6c86fcddbb617e1ef79b7459d69539a3295a697e38cc605f101f977ba8f5236b 9c8dbb8ce8b1454df0f9e3a27f0c7b93a6380f6e057fd7f20523231fcc7587eb a01d8a5bdd7de31cfbfbc84125bae9f396a7cf404d87c20ec8a190e11f275e0e 592deef57faf87d9dd214cc06c28531afee6fa32d80466113ef6c66cc54b64df 24f63b6c360e4c8e6010da2d49466a6909442a65a8a06503e5a64f69bf87bbbc 4f9ccd14e0316edb3de44ef8c2709932d134c34f5b732dd930fab7c1a8405b9c 6f0d0bede863db7c9eadd051adf2d32360a3a57e91c45bd56505648e93afda76 8a9639a242ba8613ceac27e2cd027e1b03a2d8ffc4bc8dd2297a26a152652ad1 f13513c17bdfbdb73d26e2d23eeb7810cf86c4311dfb860e1943fddf57723278"
-SCRIPT_SHA=0f08e8da9600cd9271a8acee09166f6c5368cf42633d48c88701de5303edcc8c
-OLD_SCRIPT_SHAS="c6b7f4db590b8b2d0aa135dd4bf25be5536d098896e5770bbec7495c68278049 c53536efa2ce0779dccfcddbcd5c204a38d5830c3b3435306355aebfc7c4d834 17a14c42b3246d95c758f3cfdf9bcf1dea3d56721535133a979585f7065cde1c 08d17a0332003aeca0ea1db221bec11aac808d280fa5698c4efa4889ce146637 5721137243566795f02cc594ed3a3a1743d152ef6b1c5b6413a00f9237dfeb3d 22c94c138823abb917eca7fb91fbcdd4bb4e8fa5873f8c46d03af648869d459c 9ff49ffb89e7709dbf6f7b86cef1f9fe26fc961b5ab974bfbee6cb97e1324172 09a19ebca18c41dcbfc968c47cda6f70b9ccf8aef4775d51978127218685efbd dcce910affaff590cb9dc2670dfaa5b4be7becac6918c0478e79c7236bd11c7f 9ece0dab05b5ddaf3ce3316d7174e573789b366f409fac8ff3c53cab40c3ca86 073748f55a899342fd9b0e692a7e58f50a197073e0335eb5c1d9b108d611b541 e33d2560e4c3b0bd6ba8d8c7e5c560fae5cd7f1582c25047ddf4a0b1611c29b4 f37f9c1b5669fcf1bc12aa6fe3469b315e567eef0e576997322c5e0dd92a7e34 5a394bf1e78dc8d644290d9702a3bfe563bfce59e9d30cc33ac42e64d6fb3454 cd0c946b118c0861517691424cd209c0f1023602df0981cda3b1e5c0f4d59eaa 537bfd074a675ec32f168c2e7d6c9bb02e9e939fa71b3075acaa0f7341eb0486 41fca9d33a751c75c4380de407587b7654d099ad5ed47f2a465969d3ee2f8d34 a8fde94e67b9a83abae91f6011ec52297eda788de2e374e4c1bb52f1e5d8e3a6"
+PAGE_SHA=96f3ab4d35dc8a31189f6a2406040116d13d9b17a59fca255d5b1760cab48284
+OLD_PAGE_SHAS="bb28a6148eb3db3d707d3e8a28f06fe82f881b9672246765331e06e28faf5ef6 6c86fcddbb617e1ef79b7459d69539a3295a697e38cc605f101f977ba8f5236b 9c8dbb8ce8b1454df0f9e3a27f0c7b93a6380f6e057fd7f20523231fcc7587eb a01d8a5bdd7de31cfbfbc84125bae9f396a7cf404d87c20ec8a190e11f275e0e 592deef57faf87d9dd214cc06c28531afee6fa32d80466113ef6c66cc54b64df 24f63b6c360e4c8e6010da2d49466a6909442a65a8a06503e5a64f69bf87bbbc 4f9ccd14e0316edb3de44ef8c2709932d134c34f5b732dd930fab7c1a8405b9c 6f0d0bede863db7c9eadd051adf2d32360a3a57e91c45bd56505648e93afda76 8a9639a242ba8613ceac27e2cd027e1b03a2d8ffc4bc8dd2297a26a152652ad1 f13513c17bdfbdb73d26e2d23eeb7810cf86c4311dfb860e1943fddf57723278"
+SCRIPT_SHA=a3c9608a07a4a5fe706e82585cd876cde98a2272cee916bcddc9981f02f29b04
+OLD_SCRIPT_SHAS="0f08e8da9600cd9271a8acee09166f6c5368cf42633d48c88701de5303edcc8c c6b7f4db590b8b2d0aa135dd4bf25be5536d098896e5770bbec7495c68278049 c53536efa2ce0779dccfcddbcd5c204a38d5830c3b3435306355aebfc7c4d834 17a14c42b3246d95c758f3cfdf9bcf1dea3d56721535133a979585f7065cde1c 08d17a0332003aeca0ea1db221bec11aac808d280fa5698c4efa4889ce146637 5721137243566795f02cc594ed3a3a1743d152ef6b1c5b6413a00f9237dfeb3d 22c94c138823abb917eca7fb91fbcdd4bb4e8fa5873f8c46d03af648869d459c 9ff49ffb89e7709dbf6f7b86cef1f9fe26fc961b5ab974bfbee6cb97e1324172 09a19ebca18c41dcbfc968c47cda6f70b9ccf8aef4775d51978127218685efbd dcce910affaff590cb9dc2670dfaa5b4be7becac6918c0478e79c7236bd11c7f 9ece0dab05b5ddaf3ce3316d7174e573789b366f409fac8ff3c53cab40c3ca86 073748f55a899342fd9b0e692a7e58f50a197073e0335eb5c1d9b108d611b541 e33d2560e4c3b0bd6ba8d8c7e5c560fae5cd7f1582c25047ddf4a0b1611c29b4 f37f9c1b5669fcf1bc12aa6fe3469b315e567eef0e576997322c5e0dd92a7e34 5a394bf1e78dc8d644290d9702a3bfe563bfce59e9d30cc33ac42e64d6fb3454 cd0c946b118c0861517691424cd209c0f1023602df0981cda3b1e5c0f4d59eaa 537bfd074a675ec32f168c2e7d6c9bb02e9e939fa71b3075acaa0f7341eb0486 41fca9d33a751c75c4380de407587b7654d099ad5ed47f2a465969d3ee2f8d34 a8fde94e67b9a83abae91f6011ec52297eda788de2e374e4c1bb52f1e5d8e3a6"
 
 LOG="$USB/mod-manager-10p.log"
 RUNLOG=/fs/tmpfs/mod-manager-10p.log
 exec >> "$RUNLOG" 2>&1
-echo "=== mod-manager-10p v6.12 $(date) ==="
+echo "=== mod-manager-10p v7.0 $(date) ==="
 
 FIFO=/fs/tmpfs/status
 UI=0
@@ -104,7 +108,7 @@ icons_remove() {
 
 ACTION=$(tr -d '\r\n ' < "$PKG/action.txt")
 case "$ACTION" in INSTALL|UNINSTALL) ;; *) fail "action.txt must say INSTALL or UNINSTALL" ;; esac
-say "DEV Mod Manager page v6.12 - $ACTION"
+say "DEV Mod Manager page v7.0 - $ACTION"
 say "$ACTION in progress. Keep USB connected."
 say "PROGRESS 10"
 
@@ -115,6 +119,8 @@ if [ "$ACTION" = INSTALL ]; then
     [ -d "$PAGE_DIR" ] || fail "Custom Settings folder not found (FMods Custom Settings mod missing)"
     [ "$(sha "$PKG/ModManager.qml")" = "$PAGE_SHA" ] || fail "package copy of ModManager.qml damaged"
     [ "$(sha "$PKG/status.sh")" = "$SCRIPT_SHA" ] || fail "package copy of status.sh damaged"
+    [ "$(sha "$PKG/ModsHub.qml")" = "$HUB_SHA" ] || fail "package copy of ModsHub.qml damaged"
+    if [ -e "$HUB" ] && [ "$(sha "$HUB")" != "$HUB_SHA" ]; then fail "a different ModsHub.qml is already there - not overwriting"; fi
     icons_pkg_ok || fail "package icons damaged"
     icons_state; [ $? = 2 ] && fail "an icon file with our name but other content exists - not overwriting"
     if [ -e "$PAGE" ]; then
@@ -122,7 +128,7 @@ if [ "$ACTION" = INSTALL ]; then
         for w in $PAGE_SHA $OLD_PAGE_SHAS; do [ "$got" = "$w" ] && ok=1; done
         [ "$ok" = 1 ] || fail "a different ModManager.qml is already there - not overwriting"
     fi
-    if [ "$(sha "$PAGE")" = "$PAGE_SHA" ] && [ "$(sha "$SCRIPT")" = "$SCRIPT_SHA" ] && icons_state; then
+    if [ "$(sha "$PAGE")" = "$PAGE_SHA" ] && [ "$(sha "$SCRIPT")" = "$SCRIPT_SHA" ] && [ "$(sha "$HUB")" = "$HUB_SHA" ] && icons_state; then
         finish "Already installed." 0
     fi
 else
@@ -134,8 +140,9 @@ else
             [ "$ok" = 1 ] || fail "$f was changed by something else - not deleting it"
         fi
     done
+    if [ -e "$HUB" ] && [ "$(sha "$HUB")" != "$HUB_SHA" ]; then fail "$HUB was changed by something else - not deleting it"; fi
     icons_state; IST=$?
-    [ -e "$PAGE" ] || [ -e "$SCRIPT" ] || [ "$IST" = 0 ] || finish "Already uninstalled." 0
+    [ -e "$PAGE" ] || [ -e "$SCRIPT" ] || [ -e "$HUB" ] || [ "$IST" = 0 ] || finish "Already uninstalled." 0
 fi
 
 say "PROGRESS 40"
@@ -159,10 +166,13 @@ if [ "$ACTION" = INSTALL ]; then
     [ -d "$PAGE_DIR" ] || fail "Custom Settings folder missing after remount"
     cp "$PKG/ModManager.qml" "$PAGE.tmp" && mv -f "$PAGE.tmp" "$PAGE" &&
         [ "$(sha "$PAGE")" = "$PAGE_SHA" ] || { rm -f "$PAGE.tmp" "$PAGE"; fail "could not install ModManager.qml"; }
+    cp "$PKG/ModsHub.qml" "$HUB.tmp" && mv -f "$HUB.tmp" "$HUB" &&
+        [ "$(sha "$HUB")" = "$HUB_SHA" ] || { rm -f "$HUB.tmp" "$HUB"; fail "could not install ModsHub.qml"; }
     say "PROGRESS 80"
     icons_put || { icons_remove; fail "could not install the tile icon"; }
 else
     rm -f "$PAGE" || fail "could not remove ModManager.qml"
+    rm -f "$HUB" || fail "could not remove ModsHub.qml"
     icons_remove
 fi
 

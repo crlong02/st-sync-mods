@@ -10,10 +10,10 @@ NAMES = {
     "custom-settings": "custom-settings-10p-v3.1-usb",
     "gauges": "gauges-10p-v0.15.4-usb",
     "statusbar-icons": "statusbar-icons-10p-v1.7.6-usb",
-    "menubar-mods": "menubar-mods-10p-v1.4.3-usb",
-    "mod-manager": "mod-manager-10p-v6.12-usb",
+    "menubar-mods": "menubar-mods-10p-v1.5-usb",
+    "mod-manager": "mod-manager-10p-v7.0-usb",
     "backup-mods": "backup-mods-v3-usb",
-    "restore-mods": "restore-mods-v2.5-usb",
+    "restore-mods": "restore-mods-v2.6-usb",
 }
 LIB = open(os.path.join(ROOT, "lib", "chg.sh")).read().rstrip("\n")
 out_root = os.path.join(ROOT, "build")

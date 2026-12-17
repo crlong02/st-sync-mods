@@ -1,7 +1,9 @@
-CHG1 47755494bacb02c32c80bce30f06bc5da24fef6e72d847f76a142219f999e978 c35a7d6ec59942f739dcec8c15047eb3decb6b4d556d16cf7e5d90a76c8699c5
+CHG1 47755494bacb02c32c80bce30f06bc5da24fef6e72d847f76a142219f999e978 7998ea4572d85f134e500222d0b7453a6dd07a9715a3979366f6fe79a9d02da8
 K 12
-A 23
-// menubar-mods-10p v1.4.3 (2026-12-17): adds a "Mods" button between Media and Settings.
+A 25
+// menubar-mods-10p v1.5 (2026-12-17): adds a "Mods" button between Media and Settings.
+// v1.5: opens the Mods hub (hmisettings/ModsHub.qml, Mod Manager v7) when it is installed;
+//       the Settings "Custom Settings" tile does too. Without it, FMods' list as before.
 // v1.4.3: Mods from a Settings sub-page (e.g. the Wi-Fi list) goes back to the Settings grid first.
 // v1.4: Android Auto return test. Tapping the Android Auto button from a Ford screen makes
 //       Ford's activateModule() open Android Auto's launcher. Long press the Android Auto
@@ -25,7 +27,7 @@ A 23
 // widths and the selection highlight count one extra slot.
 //
 K 9
-A 273
+A 287
 
     // --- menubar-mods-10p ----------------------------------------------------
     property bool _modsOn: true                  // Mod Manager switch (missing/unreadable file = on)
@@ -86,6 +88,19 @@ A 273
         _modsSettingsObj = _modsFind("Settings", "openCustomSettings")
         return _modsSettingsObj
     }
+    // v1.5: put the Mods hub first in Settings' Custom Settings page list. Settings
+    // (custom-settings-10p) tries the next page if one fails to load, so a missing
+    // hub falls back to FMods' CustomSettings.qml.
+    readonly property string _modsHubUrl: "file:///fs/mp/fordhmi/qml/hmisettings/ModsHub.qml"
+    function _modsUseHub(s) {
+        try {
+            var u = s._customSettingsUrls
+            if (!u || u.length === 0 || String(u[0]) === _modsHubUrl) return
+            var n = [_modsHubUrl]
+            for (var i = 0; i < u.length; i++) n.push(u[i])
+            s._customSettingsUrls = n
+        } catch (e) { }
+    }
     function _modsSlotOf(i) { return (_modsOn && i >= _modsSlot) ? i + 1 : i }
     function _modsHighlightSlot() { return (_modsOn && modsActive) ? _modsSlot : _modsSlotOf(listView.currentIndex) }
 
@@ -134,7 +149,7 @@ A 273
             if (ViewManager.activeDomain === HmiGui.SettingsDomain && root._modsOpenTries >= 2) {
                 root._modsLastSearch = 0
                 var s = root._modsSettings()
-                if (s) { s.openCustomSettings(); root.modsActive = true; stop(); return }
+                if (s) { root._modsUseHub(s); s.openCustomSettings(); root.modsActive = true; stop(); return }
             }
             if (root._modsOpenTries > 30) stop()
         }
@@ -159,6 +174,7 @@ A 273
             var on = false
             if (ViewManager.activeDomain === HmiGui.SettingsDomain) {
                 var s = root._modsSettings()
+                if (s) root._modsUseHub(s)
                 on = !!(s && s.showBackButton === true)
             }
             if (on !== root.modsActive) root.modsActive = on

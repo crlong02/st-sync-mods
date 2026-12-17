@@ -1,4 +1,9 @@
-mod-manager-10p v6.12 - Mod Manager page for the 10" portrait SYNC 3
+mod-manager-10p v7.0 - Mod Manager page and Mods hub for the 10" portrait SYNC 3
+
+v7.0: adds the Mods hub (ModsHub.qml), a tabbed page: Installed (your mods as cards
+with on/off and Open), Gauges, Dash, Status Bar, System (SYNC, storage, helpers, gauge
+box and tune) and FMods (the other Custom Settings pages). Needs the Mods button v1.5 to
+open it from the menu bar. Status script v7.0.
 
 v6.12: status script v6.11, knows Gauges v0.15.4 / Status Bar Icons v1.7.6.
 

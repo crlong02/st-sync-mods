@@ -4,7 +4,13 @@ import HmiGuiFramework 1.0
 import Hmi.Ford.Controls 1.0
 import Hmi.Ford.Controls.Settings 1.0
 
-// Mod Manager v6 page for the FMods "Custom Settings" menu.
+// Mod Manager v7 page for the FMods "Custom Settings" menu.
+// v7: inside the Mods hub (ModsHub.qml) the hub sets hubView before parentLoader:
+//   "installed" = only the Mods section, drawn as cards with the on/off switch
+//                 and an Open button that switches the hub to that mod's tab;
+//   "system"    = every other section, plus a Gauge box section (reachability
+//                 and tune, read from the box's /pcmid like the Gauges page).
+//   ""          = the full list, as in v6 (opened from Custom Settings).
 // Status list; mods that have their own settings file get a live on/off
 // toggle on their row (status.sh marks those rows with a 5th field, the
 // switch id, and from v6 a 6th field with its settings file, so mods that
@@ -22,6 +28,15 @@ Item {
     property bool titleButton: true
     property string titleButtonText: "Refresh"
     function onTitleButtonClicked() { refresh() }
+    property string hubView: ""     // set by ModsHub.qml: "installed" | "system"
+    property var hub: null           // ModsHub.qml, for the Open buttons
+    // Open button: row label -> hub tab
+    function tabFor(label) {
+        if (!hub) return ""
+        if (label.indexOf("Gauges") === 0) return "gauges"
+        if (label.indexOf("Status Bar Icons") === 0) return "sbi"
+        return ""
+    }
 
     property string statusText: ""
     property var _keep: []          // holds in-flight requests so they are not garbage-collected
@@ -158,8 +173,11 @@ Item {
             if (line === "end" || line === "") continue
             var f = line.split("|")
             if (f.length < 4) continue
+            if (hubView === "installed" && f[0] !== "Mods") continue
+            if (hubView === "system" && f[0] === "Mods") continue
             if (f[0] !== lastSection) {
-                rows.append({ "header": true, "label": f[0], "value": "", "state": "", "sw": "" })
+                if (hubView !== "installed")
+                    rows.append({ "header": true, "label": f[0], "value": "", "state": "", "sw": "" })
                 lastSection = f[0]
             }
             rows.append({ "header": false, "label": f[1], "value": f[2], "state": f[3], "sw": f.length > 4 ? f[4] : "" })
@@ -169,6 +187,7 @@ Item {
         dynDefs = dd
         statusText = ""
         loadSwitches()
+        if (hubView === "system") checkBox()
         return true
     }
 
@@ -229,8 +248,44 @@ Item {
         }
     }
 
+    // ---- v7 System tab: the gauge box (same /pcmid reply the Gauges page reads)
+    property var _boxReq: null
+    function checkBox() {
+        rows.append({ "header": true, "label": "Gauge box", "value": "", "state": "", "sw": "" })
+        rows.append({ "header": false, "label": "Wi-Fi (STGauge)", "value": "Checking...", "state": "info", "sw": "" })
+        var at = rows.count - 1
+        var done = false
+        var x = new XMLHttpRequest()
+        _boxReq = x
+        keep(x)
+        function put(v, st) { if (done) return; done = true; rows.setProperty(at, "value", v); rows.setProperty(at, "state", st) }
+        x.onreadystatechange = function() {
+            if (x.readyState !== XMLHttpRequest.DONE) return
+            if (x.status === 200) {
+                var j = null
+                try { j = JSON.parse(x.responseText) } catch (e) { j = null }
+                put("Connected", "ok")
+                var tune = ""
+                if (j && j.name) tune = j.name
+                else if (j && j.cvns && j.cvns.length) tune = "CVN " + String(j.cvns[0]).toUpperCase()
+                else if (j && j.state && j.state !== "done") tune = j.state
+                if (tune !== "") rows.append({ "header": false, "label": "Tune", "value": tune, "state": "info", "sw": "" })
+            } else if (x.status === 404) {
+                put("Connected (older firmware)", "ok")
+            } else {
+                put("Not reachable", "off")
+            }
+        }
+        boxTimeout.restart()
+        try { x.open("GET", "http://192.168.4.1/pcmid"); x.send() } catch (e) { put("Not reachable", "off") }
+        boxTimeout.put = put
+    }
+    Timer { id: boxTimeout; interval: 3000; property var put: null
+        onTriggered: { try { if (root._boxReq) root._boxReq.abort() } catch (e) { } if (put) put("Not reachable", "off") } }
+
     ListModel { id: rows }
 
+    function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
     function stateColor(s) {
         if (s === "ok") return "#4CAF50"
         if (s === "warn") return "#FFB300"
@@ -275,9 +330,21 @@ Item {
             Repeater {
                 model: rows
                 delegate: Item {
+                    id: rowItem
+                    property bool card: root.hubView === "installed" && !model.header
+                    property string openTab: card ? root.tabFor(model.label) : ""
                     visible: root.statusText === ""
                     width: list.width
-                    height: model.header ? 64 : Math.max(labelText.paintedHeight, valueText.paintedHeight) + 18
+                    height: model.header ? 64 : (card ? labelText.paintedHeight + 40 : Math.max(labelText.paintedHeight, valueText.paintedHeight) + 18)
+
+                    // v7: card background on the hub's Installed tab
+                    Rectangle {
+                        visible: rowItem.card
+                        anchors.fill: parent
+                        radius: 14
+                        color: UiTheme.palette.fontColor
+                        opacity: 0.08
+                    }
 
                     Text {
                         visible: model.header
@@ -304,6 +371,7 @@ Item {
                         visible: !model.header
                         width: 14; height: 14; radius: 7
                         anchors.left: parent.left
+                        anchors.leftMargin: rowItem.card ? 18 : 0
                         anchors.verticalCenter: parent.verticalCenter
                         color: root.stateColor(model.state)
                     }
@@ -313,8 +381,13 @@ Item {
                         anchors.left: dot.right
                         anchors.leftMargin: 14
                         anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width * 0.5
-                        text: model.label
+                        // v7 card: name over its status, using the space left of Open / the switch
+                        width: rowItem.card ? parent.width - 64 - (openBtn.visible ? 134 : 0) - (toggle.hasSwitch ? 122 : 18)
+                                            : parent.width * 0.5
+                        text: rowItem.card ? root.esc(model.label) + "<br><font color=\"" + root.stateColor(model.state) + "\">" + root.esc(model.value) + "</font>"
+                                           : model.label
+                        textFormat: rowItem.card ? Text.StyledText : Text.PlainText
+                        lineHeight: rowItem.card ? 1.15 : 1.0
                         wrapMode: Text.WordWrap
                         color: UiTheme.palette.fontColor
                         font.family: UiTheme.styleRoot.fontFamily
@@ -330,6 +403,7 @@ Item {
                         width: hasSwitch ? 84 : 0
                         height: 44
                         anchors.right: parent.right
+                        anchors.rightMargin: rowItem.card ? 18 : 0
                         anchors.verticalCenter: parent.verticalCenter
                         Rectangle {
                             anchors.fill: parent
@@ -356,13 +430,47 @@ Item {
                             }
                         }
                     }
+                    // v7: Open button (hub Installed tab) -> that mod's tab
+                    Item {
+                        id: openBtn
+                        visible: rowItem.openTab !== ""
+                        width: visible ? 118 : 0
+                        height: 56
+                        anchors.right: toggle.hasSwitch ? toggle.left : parent.right
+                        anchors.rightMargin: toggle.hasSwitch ? 20 : 18
+                        anchors.verticalCenter: parent.verticalCenter
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: 10
+                            color: "transparent"
+                            border.width: 2
+                            border.color: "#1E9FE3"
+                        }
+                        Text {
+                            anchors.centerIn: parent
+                            text: "Open"
+                            color: UiTheme.palette.fontColor
+                            font.family: UiTheme.styleRoot.fontFamilyMedium
+                            font.pixelSize: UiTheme.styleRoot.fontSizeNormal
+                        }
+                        MouseArea {
+                            id: openArea
+                            property bool beepOnClick: true
+                            anchors.fill: parent
+                            anchors.margins: -8
+                            onClicked: {
+                                try { ViewController.buttonClicked(openArea) } catch (e) { }
+                                if (root.hub) root.hub.openTab(rowItem.openTab)
+                            }
+                        }
+                    }
                     Text {
                         id: valueText
-                        visible: !model.header
-                        anchors.right: toggle.hasSwitch ? toggle.left : parent.right
-                        anchors.rightMargin: toggle.hasSwitch ? 20 : 0
+                        visible: !model.header && !rowItem.card
+                        anchors.right: openBtn.visible ? openBtn.left : (toggle.hasSwitch ? toggle.left : parent.right)
+                        anchors.rightMargin: openBtn.visible ? 16 : (toggle.hasSwitch ? 20 : (rowItem.card ? 18 : 0))
                         anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width * 0.45 - 28 - (toggle.hasSwitch ? 104 : 0)
+                        width: parent.width * 0.45 - 28 - (toggle.hasSwitch ? 104 : 0) - (openBtn.visible ? 134 : 0) - (rowItem.card ? 18 : 0)
                         horizontalAlignment: Text.AlignRight
                         text: model.value
                         wrapMode: Text.WordWrap

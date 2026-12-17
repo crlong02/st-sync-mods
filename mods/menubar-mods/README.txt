@@ -1,4 +1,8 @@
-menubar-mods-10p v1.4.3 - "Mods" button on the 10" portrait bottom menu bar
+menubar-mods-10p v1.5 - "Mods" button on the 10" portrait bottom menu bar
+
+v1.5: opens the new Mods hub (tabs: Installed, Gauges, Dash, Status Bar, System, FMods)
+when Mod Manager v7 is installed; the Settings "Custom Settings" tile opens it too.
+Without Mod Manager v7 it opens FMods' Custom Settings list as before.
 
 v1.4.3: tapping Mods while on a Settings sub-page (e.g. the Wi-Fi list) did nothing; it
 now goes back to the Settings grid first, then opens Custom Settings.

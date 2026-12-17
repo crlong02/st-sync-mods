@@ -1,5 +1,5 @@
 . "$(dirname "$0")/sim.sh"
-CS=custom-settings-10p-v3.1-usb; G=gauges-10p-v0.15.4-usb; SBI=statusbar-icons-10p-v1.7.6-usb; MB=menubar-mods-10p-v1.4.3-usb; MM=mod-manager-10p-v6.12-usb
+CS=custom-settings-10p-v3.1-usb; G=gauges-10p-v0.15.4-usb; SBI=statusbar-icons-10p-v1.7.6-usb; MB=menubar-mods-10p-v1.5-usb; MM=mod-manager-10p-v7.0-usb
 echo "### 1. fresh truck: Custom Settings, Mod Manager, Status Bar Icons, Gauges, Mods button"
 new_truck s1
 for p in $CS $MM $SBI $G $MB; do run $p INSTALL; done; state; mm_rows
@@ -58,3 +58,10 @@ echo "### 17. truck now (Dec 17 pm): Gauges v0.15.4 + Mods button v1.4.2; then M
 new_truck s17
 for p in $CS mod-manager-10p-v6.6-usb statusbar-icons-10p-v1.7.2-usb gauges-10p-v0.14-usb menubar-mods-10p-v1.3.1-usb gauges-10p-v0.15-usb menubar-mods-10p-v1.4.1-usb mod-manager-10p-v6.8-usb gauges-10p-v0.15.1-usb menubar-mods-10p-v1.4.2-usb gauges-10p-v0.15.3-usb $G; do run $p INSTALL >/dev/null; done; state; mm_rows
 run $MB INSTALL; state; mm_rows; run $MB INSTALL; run $MB UNINSTALL; state; mm_rows; run $MB INSTALL; state; mm_rows
+echo "### 18. truck after today (Gauges v0.15.4, Mods button v1.4.2, Mod Manager v6.12): Mod Manager v7.0, Mods button v1.5, reruns, uninstall MM, reinstall"
+new_truck s18
+for p in $CS mod-manager-10p-v6.6-usb statusbar-icons-10p-v1.7.2-usb gauges-10p-v0.14-usb menubar-mods-10p-v1.3.1-usb gauges-10p-v0.15-usb menubar-mods-10p-v1.4.1-usb mod-manager-10p-v6.8-usb gauges-10p-v0.15.1-usb menubar-mods-10p-v1.4.2-usb gauges-10p-v0.15.3-usb $G; do run $p INSTALL >/dev/null; done; state; mm_rows
+run $MM INSTALL; run $MB INSTALL; state; mm_rows; ls $ROOT/fs/mp/fordhmi/qml/hmisettings/ModsHub.qml >/dev/null 2>&1 && echo "  hub present"
+run $MM INSTALL; run $MB INSTALL; run $G INSTALL; run $SBI INSTALL; state; mm_rows
+run $MM UNINSTALL; [ -e $ROOT/fs/mp/fordhmi/qml/hmisettings/ModsHub.qml ] && echo "  hub still there!" || echo "  hub removed"
+run $MM INSTALL; state; mm_rows
