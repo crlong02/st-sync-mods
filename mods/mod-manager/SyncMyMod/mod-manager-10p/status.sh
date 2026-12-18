@@ -1,5 +1,5 @@
 #!/bin/sh
-# Mod Manager v7.0 status collector (v7.0: Mods hub, knows the Mods button v1.5; v6.11: knows gauges v0.15.4; v6.10: knows gauges v0.15.3 (Gauges page with the tune line); v6.9: knows gauges v0.15.2; v6.8: knows gauges v0.15.1; v6.7: every mod of ours shows its version; v6.6: knows gauges v0.15; v6.5: Gauges and Status Bar Icons share the clock file, so the Gauges row also needs the Gauges page) (read-only). Called from the Mod Manager page
+# Mod Manager v7.0.1 status collector (v7.0.1: names the ModSync overlay; v7.0: Mods hub, knows the Mods button v1.5; v6.11: knows gauges v0.15.4; v6.10: knows gauges v0.15.3 (Gauges page with the tune line); v6.9: knows gauges v0.15.2; v6.8: knows gauges v0.15.1; v6.7: every mod of ours shows its version; v6.6: knows gauges v0.15; v6.5: Gauges and Status Bar Icons share the clock file, so the Gauges row also needs the Gauges page) (read-only). Called from the Mod Manager page
 # through FMods qml2shell:  sh /fs/rwdata/modmanager/status.sh <token>
 # Writes /fs/tmpfs/modmanager.txt as lines:  section|label|value|state[|switch-id|settings-file]
 # (switch-id + settings-file: the page shows a live on/off toggle on that row).
@@ -45,7 +45,7 @@ while IFS='=' read -r k v; do
     case "$k" in "Version Number"*) ver=${v# } ;; esac
 done < /fs/mp/Version.inf
 row System "SYNC software" "${ver:-unknown}" info
-row System "Mod Manager" "v7.0" info
+row System "Mod Manager" "v7.0.1" info
 
 pidin info 2>/dev/null | while read -r line; do
     case "$line" in
@@ -64,8 +64,13 @@ for spec in "/fs/mp:System partition" "/fs/rwdata:Data partition" "/fs/images:Ma
         mb=$((avail / 1024))
         st=info; [ "$mb" -lt 50 ] && st=warn
         case "$dev" in
-            *overlay*)  # FMods overlay image: built to fit its contents, so always full
-                row Storage "FMods overlay image" "${mb} MB free ($pct used, normal)" info ;;
+            *overlay*)  # overlay images are built to fit their contents, so always full
+                case "$dev" in
+                    *modsync*) oname="ModSync overlay image" ;;
+                    *crack*) oname="FMods overlay image" ;;
+                    *) oname="Overlay image (${dev##*/})" ;;
+                esac
+                row Storage "$oname" "${mb} MB free ($pct used, normal)" info ;;
             *) row Storage "$name free" "${mb} MB ($pct used)" "$st" ;;
         esac
     done

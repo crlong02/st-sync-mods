@@ -1,5 +1,5 @@
 . "$(dirname "$0")/sim.sh"
-CS=custom-settings-10p-v3.1-usb; G=gauges-10p-v0.15.4-usb; SBI=statusbar-icons-10p-v1.7.6-usb; MB=menubar-mods-10p-v1.4.2-usb; MM=mod-manager-10p-v7.0-usb
+CS=custom-settings-10p-v3.1-usb; G=gauges-10p-v0.15.4-usb; SBI=statusbar-icons-10p-v1.7.6-usb; MB=menubar-mods-10p-v1.4.2-usb; MM=mod-manager-10p-v7.0.1-usb
 echo "### 12. backup stick v3, then wipe rwdata, then restore stick v2.4, then rerun installers"
 new_truck s11; for p in $CS $MM $SBI $G $MB; do run $p INSTALL; done
 usb=$ROOT/usb/backup; rm -rf $usb; cp -r $RW/build/backup-mods-v3-usb $usb

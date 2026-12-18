@@ -5,7 +5,7 @@ The source for every SYNC 3 USB stick. Built stick zips are attached to [Release
 | Folder | Stick | Version |
 |---|---|---|
 | `custom-settings/` | custom-settings-10p | v3.1 |
-| `mod-manager/` | mod-manager-10p | v7.0 |
+| `mod-manager/` | mod-manager-10p | v7.0.1 |
 | `statusbar-icons/` | statusbar-icons-10p | v1.7.6 |
 | `gauges/` | gauges-10p | v0.15.4 |
 | `menubar-mods/` | menubar-mods-10p (Mods button) | v1.4.2 (Android Auto return test) |

@@ -152,11 +152,14 @@ Item {
 
     // ---- tab bar ----------------------------------------------------------
     readonly property int tabBarHeight: 76
+    // titleBarHeight leaves ~90 px of empty space under the title line on the
+    // 10" portrait screen (seen on the truck, v7.0); the tabs sit just under it
+    readonly property int topY: Math.max(0, UiTheme.styleRoot.titleBarHeight - 90)
     readonly property color accent: "#1E9FE3"
     Row {
         id: tabBar
         anchors.top: parent.top
-        anchors.topMargin: UiTheme.styleRoot.titleBarHeight
+        anchors.topMargin: root.topY
         anchors.left: parent.left
         anchors.right: parent.right
         height: root.tabBarHeight
@@ -221,7 +224,7 @@ Item {
         id: pageLoader
         property string view: ""
         anchors.fill: parent
-        anchors.topMargin: UiTheme.styleRoot.titleBarHeight + root.tabBarHeight + 2
+        anchors.topMargin: root.topY + root.tabBarHeight + 2
         active: false
         visible: root.tab !== "fmods"
         onLoaded: {
@@ -242,7 +245,7 @@ Item {
     GridView {
         id: fmodsGrid
         anchors.fill: parent
-        anchors.topMargin: UiTheme.styleRoot.titleBarHeight + root.tabBarHeight + 17
+        anchors.topMargin: root.topY + root.tabBarHeight + 17
         anchors.leftMargin: 29
         visible: root.tab === "fmods" && root.fmodsOpen === ""
         cellWidth: 188
@@ -263,7 +266,7 @@ Item {
     Loader {
         id: fmodsLoader
         anchors.fill: parent
-        anchors.topMargin: UiTheme.styleRoot.titleBarHeight + root.tabBarHeight + 2
+        anchors.topMargin: root.topY + root.tabBarHeight + 2
         active: false
         visible: root.tab === "fmods"
         onLoaded: {

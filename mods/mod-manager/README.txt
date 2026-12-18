@@ -1,4 +1,7 @@
-mod-manager-10p v7.0 - Mod Manager page and Mods hub for the 10" portrait SYNC 3
+mod-manager-10p v7.0.1 - Mod Manager page and Mods hub for the 10" portrait SYNC 3
+
+v7.0.1: the hub's tabs sit right under the title (no empty band); System names the
+ModSync overlay image instead of calling it a second FMods overlay.
 
 v7.0: adds the Mods hub (ModsHub.qml), a tabbed page: Installed (your mods as cards
 with on/off and Open), Gauges, Dash, Status Bar, System (SYNC, storage, helpers, gauge
