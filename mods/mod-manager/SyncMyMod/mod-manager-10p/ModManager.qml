@@ -20,6 +20,9 @@ import Hmi.Ford.Controls.Settings 1.0
 // /fs/tmpfs/modmanager.txt (lines: section|label|value|state) and shows it.
 Item {
     id: root
+    // v0.17 / v7.1: our accent follows Ford's theme (blue stock, red with the color theme mod)
+    readonly property color themeAccent: (UiTheme.palette && UiTheme.palette.activatedMenuBarFontColor !== undefined)
+                                         ? UiTheme.palette.activatedMenuBarFontColor : "#1E9FE3"
 
     // Read by CustomSettings.qml
     property string title: "Mods"
@@ -408,15 +411,15 @@ Item {
                         Rectangle {
                             anchors.fill: parent
                             radius: height / 2
-                            color: toggle.on ? "#1E9FE3" : "transparent"
+                            color: toggle.on ? root.themeAccent : "transparent"
                             border.width: toggle.on ? 0 : 2
-                            border.color: "#5A7A9A"
+                            border.color: "#6E6E6E"
                         }
                         Rectangle {
                             width: 34; height: 34; radius: 17
                             anchors.verticalCenter: parent.verticalCenter
                             x: toggle.on ? parent.width - width - 5 : 5
-                            color: toggle.on ? "#7FD8FF" : "#E6E6E6"
+                            color: toggle.on ? Qt.lighter(root.themeAccent, 1.6) : "#E6E6E6"
                             Behavior on x { NumberAnimation { duration: 120 } }
                         }
                         MouseArea {
@@ -444,7 +447,7 @@ Item {
                             radius: 10
                             color: "transparent"
                             border.width: 2
-                            border.color: "#1E9FE3"
+                            border.color: root.themeAccent
                         }
                         Text {
                             anchors.centerIn: parent

@@ -1,4 +1,4 @@
-CHG1 af530c1368962f5c436cf32fa7102f811b258f2d82e93018b90c6495ac61ffc6 f5b06ad86a8a7e8a778efb102d68151ac0d9c2d3d87c360f088730b97ea73e47
+CHG1 af530c1368962f5c436cf32fa7102f811b258f2d82e93018b90c6495ac61ffc6 6fb07343aebf4fef9f02e97c03458a1412ee012eb3efda511ad9994be53fafe9
 K 10
 A 7
 
@@ -106,7 +106,7 @@ S 1
 A 1
             enabled: statusBar_centerContent.sbiClock
 K 7
-A 717
+A 800
 
     // --- statusbar-icons-10p v1: show/hide status bar icons ---------------
     // Settings: /fs/rwdata/statusbar-icons/config.json, written by
@@ -157,10 +157,7 @@ A 717
             x.send();
         } catch (e2) { }
     }
-    Timer {
-        interval: 3000; running: true; repeat: true; triggeredOnStart: true
-        onTriggered: { statusBar_centerContent._sbiRead(); statusBar_centerContent._gPlaceClock() }
-    }
+    // v0.17: the 3 s re-read runs from the one shared timer below (_tick)
     // --- end statusbar-icons-10p ------------------------------------------
 
     // --- gauge-statusbar-10p v0.10: configurable gauge readout ------------
@@ -401,6 +398,7 @@ A 717
                 gaugeTempUnit = c.temp === "C" ? "C" : "F"
                 gaugeSrc = c.src === "box" ? "box" : "file"
                 gaugeWifiPrefer = (c.wifiPreferBox !== false)
+                gaugeLagMeter = (c.lagMeter !== false)
                 gaugeWifiFix = (c.wifiFix === false || c.wifiFix === "off") ? "off" : ((c.wifiFix === "join" || c.wifiFix === "quiet") ? "join" : "auto")
                 gaugeWarn = (c.warn && typeof c.warn === "object") ? c.warn : ({})
                 gaugeWarnOn = (c.warnOn === true)      // off until turned on from the Gauges page
@@ -695,7 +693,7 @@ A 717
         l.push("+" + secs + "s " + s)
         var t = ""
         while (l.length > 0) {
-            t = new Date().toISOString() + " gauges v0.16.1\n" + l.join("\n") + "\n"
+            t = new Date().toISOString() + " gauges v0.17\n" + l.join("\n") + "\n"
             if (t.length <= 2000) break
             l.shift()
         }
@@ -816,13 +814,98 @@ A 717
     }
     // --- end v0.15 Wi-Fi -------------------------------------------------------
 
-    Timer {
-        interval: 500
-        repeat: true
-        running: statusBar_centerContent._gaugeRunning && statusBar_centerContent.visible
-        onTriggered: statusBar_centerContent._gPoll()
-        onRunningChanged: if (!running) { statusBar_centerContent.gaugeLive = false; statusBar_centerContent._gLayout() }
+    // --- v0.17: one shared timer, quiet period, lag meter -------------------
+    // One 500 ms timer runs everything (was a 3 s timer plus a 500 ms one):
+    // gauges every tick while the engine runs, the Status Bar Icons re-read every 3 s.
+    // For 1.5 s after any screen change (menu or sub-page) nothing of ours runs, so
+    // Ford's screen load gets the processor to itself.
+    // Lag meter ("lagMeter": false in config.json turns it off): a 100 ms timer notes
+    // every stall of 150 ms or more, and each screen change with how long the new
+    // screen took to appear. Lines are kept in memory and written to
+    // /fs/rwdata/gauge/lag.txt at most every 30 s, never within 3 s of a screen change.
+    property bool gaugeLagMeter: true
+    property int _tickN: 0
+    property bool _gWasRunning: false
+    property real _quietUntil: 0
+    property real _lastSwitch: 0
+    readonly property int _vmDomain: ViewManager.activeDomain
+    readonly property string _vmView: ViewManager.activeView
+    readonly property var _vmItem: ViewManager.activeViewItem
+    property string _lagFrom: ""
+    property real _lagLast: 0
+    property var _lagLines: []
+    property bool _lagDirty: false
+    property real _lagFlushAt: 0
+    property var _lagReq: null
+    function _quiet() { var n = Date.now(); _quietUntil = n + 1500; _lastSwitch = n }
+    on_VmDomainChanged: { _quiet(); _lagNote("menu " + _vmDomain) }
+    on_VmViewChanged: { _quiet(); _lagFrom = _vmView; _lagNote("view " + _vmView) }
+    on_VmItemChanged: if (_lagFrom !== "" && _lastSwitch > 0) {
+        _lagNote("shown " + _lagFrom + " in " + (Date.now() - _lastSwitch) + " ms"); _lagFrom = ""
     }
+    function _lagStamp() {
+        var d = new Date()
+        function p(n) { return (n < 10 ? "0" : "") + n }
+        return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds())
+    }
+    function _lagNote(s) {
+        if (!gaugeLagMeter) return
+        var l = _lagLines
+        l.push(_lagStamp() + " " + s)
+        if (l.length > 200) l.splice(0, l.length - 200)
+        _lagLines = l; _lagDirty = true
+    }
+    function _lagFlush() {
+        var n = Date.now()
+        if (!_lagDirty || n < _lagFlushAt || n - _lastSwitch < 3000) return
+        _lagDirty = false; _lagFlushAt = n + 30000
+        try {
+            var x = new XMLHttpRequest()
+            _lagReq = x
+            x.open("PUT", "file:///fs/rwdata/gauge/lag.txt")
+            // the file is a fixed 8 KB (a PUT rewrites it in place): newest lines that fit, padded
+            var l = _lagLines.slice(0), s = ""
+            while (true) {
+                s = "gauges v0.17 lag meter: stalls of 150 ms or more, screen changes, time to show\n"
+                    + l.join("\n") + "\n"
+                if (s.length <= 8190 || l.length === 0) break
+                l.shift()
+            }
+            if (s.length < 8192) s += new Array(8193 - s.length).join(" ")
+            x.send(s)
+        } catch (e) { }
+    }
+    Timer {
+        interval: 100; repeat: true
+        running: statusBar_centerContent.gaugeLagMeter && statusBar_centerContent.visible
+        onRunningChanged: statusBar_centerContent._lagLast = 0
+        onTriggered: {
+            var c = statusBar_centerContent, n = Date.now()
+            if (c._lagLast > 0) {
+                var gap = n - c._lagLast - 100
+                if (gap >= 150) {
+                    var since = n - c._lastSwitch
+                    c._lagNote("stall " + gap + " ms" + (c._lastSwitch > 0 && since < 5000 ? " (" + since + " ms after a screen change)" : ""))
+                }
+            }
+            c._lagLast = n
+        }
+    }
+    function _tick() {
+        _tickN++
+        if (Date.now() < _quietUntil) return
+        if (_tickN % 6 === 1) { _sbiRead(); _gPlaceClock() }
+        var run = _gaugeRunning && visible
+        if (run) _gPoll()
+        else if (_gWasRunning) { gaugeLive = false; _gLayout() }
+        _gWasRunning = run
+        if (_tickN % 10 === 0) _lagFlush()
+    }
+    Timer {
+        interval: 500; repeat: true; running: true; triggeredOnStart: true
+        onTriggered: statusBar_centerContent._tick()
+    }
+    // --- end v0.17 ---------------------------------------------------------------
 
 K 3
 S 1

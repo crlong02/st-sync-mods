@@ -19,6 +19,9 @@ import HmiGuiFramework.Controls 1.0
 // is ignored, so a switch saved off by v0.16 starts on again).
 Item {
     id: root
+    // v0.17 / v7.1: our accent follows Ford's theme (blue stock, red with the color theme mod)
+    readonly property color themeAccent: (UiTheme.palette && UiTheme.palette.activatedMenuBarFontColor !== undefined)
+                                         ? UiTheme.palette.activatedMenuBarFontColor : "#1E9FE3"
 
     property string title: "Gauges"
     property string icon: "shared/icon_generalgear"
@@ -432,7 +435,7 @@ Item {
                         Rectangle {
                             width: 72; height: 64; radius: 8
                             opacity: dashRow.on && dashRow.pos > 0 ? 1 : 0.25
-                            color: "transparent"; border.width: 2; border.color: "#5A7A9A"
+                            color: "transparent"; border.width: 2; border.color: "#6E6E6E"
                             Canvas { anchors.centerIn: parent; width: 30; height: 24
                                 onPaint: { var ctx = getContext("2d"); var w = width, h = height; ctx.reset(); ctx.fillStyle = "#E6E6E6"; ctx.beginPath(); ctx.moveTo(w/2, h*0.2); ctx.lineTo(w*0.85, h*0.8); ctx.lineTo(w*0.15, h*0.8); ctx.closePath(); ctx.fill() } }
                             MouseArea { id: upArea; property bool beepOnClick: true; anchors.fill: parent
@@ -442,7 +445,7 @@ Item {
                         Rectangle {
                             width: 72; height: 64; radius: 8
                             opacity: dashRow.on && dashRow.pos < root.dash.length - 1 ? 1 : 0.25
-                            color: "transparent"; border.width: 2; border.color: "#5A7A9A"
+                            color: "transparent"; border.width: 2; border.color: "#6E6E6E"
                             Canvas { anchors.centerIn: parent; width: 30; height: 24
                                 onPaint: { var ctx = getContext("2d"); var w = width, h = height; ctx.reset(); ctx.fillStyle = "#E6E6E6"; ctx.beginPath(); ctx.moveTo(w*0.15, h*0.2); ctx.lineTo(w*0.85, h*0.2); ctx.lineTo(w/2, h*0.8); ctx.closePath(); ctx.fill() } }
                             MouseArea { id: downArea; property bool beepOnClick: true; anchors.fill: parent
@@ -457,15 +460,15 @@ Item {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: height / 2
-                                color: dashRow.on ? "#1E9FE3" : "transparent"
+                                color: dashRow.on ? root.themeAccent : "transparent"
                                 border.width: dashRow.on ? 0 : 2
-                                border.color: "#5A7A9A"
+                                border.color: "#6E6E6E"
                             }
                             Rectangle {
                                 width: 34; height: 34; radius: 17
                                 anchors.verticalCenter: parent.verticalCenter
                                 x: dashRow.on ? parent.width - width - 5 : 5
-                                color: dashRow.on ? "#7FD8FF" : "#E6E6E6"
+                                color: dashRow.on ? Qt.lighter(root.themeAccent, 1.6) : "#E6E6E6"
                             }
                             MouseArea { id: dashToggleArea; property bool beepOnClick: true
                                 anchors.fill: parent; anchors.margins: -12
@@ -510,7 +513,7 @@ Item {
                         spacing: 16
                         Rectangle {
                             width: 72; height: 64; radius: 8
-                            color: "transparent"; border.width: 2; border.color: "#5A7A9A"
+                            color: "transparent"; border.width: 2; border.color: "#6E6E6E"
                             TextLabel { anchors.centerIn: parent; text: "−"; variation: HmiGui.DefaultLabelVariation }
                             MouseArea { id: minusArea; property bool beepOnClick: true; anchors.fill: parent
                                 onClicked: { try { ViewController.buttonClicked(minusArea) } catch (e) { } root.stepWarn(modelData, -1) } }
@@ -524,7 +527,7 @@ Item {
                         }
                         Rectangle {
                             width: 72; height: 64; radius: 8
-                            color: "transparent"; border.width: 2; border.color: "#5A7A9A"
+                            color: "transparent"; border.width: 2; border.color: "#6E6E6E"
                             TextLabel { anchors.centerIn: parent; text: "+"; variation: HmiGui.DefaultLabelVariation }
                             MouseArea { id: plusArea; property bool beepOnClick: true; anchors.fill: parent
                                 onClicked: { try { ViewController.buttonClicked(plusArea) } catch (e) { } root.stepWarn(modelData, 1) } }
@@ -585,7 +588,7 @@ Item {
                     anchors.leftMargin: 24
                     anchors.verticalCenter: parent.verticalCenter
                     width: 260; height: 68; radius: 8
-                    color: "transparent"; border.width: 2; border.color: "#5A7A9A"
+                    color: "transparent"; border.width: 2; border.color: "#6E6E6E"
                     TextLabel { anchors.centerIn: parent; text: "Reset peaks"; variation: HmiGui.DefaultLabelVariation }
                     MouseArea { id: resetArea; property bool beepOnClick: true; anchors.fill: parent
                         onClicked: { try { ViewController.buttonClicked(resetArea) } catch (e) { }

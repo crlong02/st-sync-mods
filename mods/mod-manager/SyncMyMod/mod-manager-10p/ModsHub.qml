@@ -17,6 +17,9 @@ import Qt.labs.folderlistmodel 2.1
 // Tabs whose page is not installed are hidden. Qt 5.6: ES5 only.
 Item {
     id: root
+    // v0.17 / v7.1: our accent follows Ford's theme (blue stock, red with the color theme mod)
+    readonly property color themeAccent: (UiTheme.palette && UiTheme.palette.activatedMenuBarFontColor !== undefined)
+                                         ? UiTheme.palette.activatedMenuBarFontColor : "#1E9FE3"
 
     property var parentLoader: null
     property string currentTitle: "Mods"
@@ -155,7 +158,7 @@ Item {
     // titleBarHeight leaves ~90 px of empty space under the title line on the
     // 10" portrait screen (seen on the truck, v7.0); the tabs sit just under it
     readonly property int topY: Math.max(0, UiTheme.styleRoot.titleBarHeight - 90)
-    readonly property color accent: "#1E9FE3"
+    readonly property color accent: root.themeAccent
     Row {
         id: tabBar
         anchors.top: parent.top

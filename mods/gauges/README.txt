@@ -1,4 +1,10 @@
-gauges-10p v0.16.1 - Gauges for the 10" portrait SYNC 3
+gauges-10p v0.17 - Gauges for the 10" portrait SYNC 3
+
+v0.17: lag work. A lag meter writes /fs/rwdata/gauge/lag.txt: every stall of 150 ms or more,
+every screen change, and how long the new screen took to show ("lagMeter": false turns it off).
+Nothing of ours runs for 1.5 s after a screen change, and the status bar runs from one timer
+instead of two. The Gauges page and Gauge Dash use the theme accent and neutral grays.
+Mod Manager status v7.1.
 
 v0.16.1: "Prefer gauge box Wi-Fi" is ON by default. With it off, v0.16 left SYNC on home
 Wi-Fi when parked at home, so the box never connected. A switch saved off by v0.16 starts

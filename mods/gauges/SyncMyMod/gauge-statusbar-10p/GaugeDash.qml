@@ -25,6 +25,9 @@ import AL2HMIBridge 1.0 as AL2HMIBridge
 // with the highest/lowest values seen while this page is open.
 Item {
     id: root
+    // v0.17 / v7.1: our accent follows Ford's theme (blue stock, red with the color theme mod)
+    readonly property color themeAccent: (UiTheme.palette && UiTheme.palette.activatedMenuBarFontColor !== undefined)
+                                         ? UiTheme.palette.activatedMenuBarFontColor : "#1E9FE3"
 
     property string title: "Gauge Dash"
     property string icon: "settings/icon_speed_limiter"
@@ -328,7 +331,7 @@ Item {
     Timer { interval: 500; repeat: true; running: root.running; triggeredOnStart: true; onTriggered: root.poll() }
 
     // ---------------- layout ----------------
-    Rectangle { anchors.fill: parent; color: "#07090C" }
+    Rectangle { anchors.fill: parent; color: "#080808" }
     // swallow taps so nothing underneath reacts while the dash is up
     MouseArea { anchors.fill: parent; enabled: root.overlay }
 
@@ -354,8 +357,8 @@ Item {
             anchors.rightMargin: 24
             anchors.verticalCenter: parent.verticalCenter
             width: 150; height: 84; radius: 12
-            color: closeArea.pressed ? "#2A3440" : "#161C24"
-            border.width: 2; border.color: "#5A7A9A"
+            color: closeArea.pressed ? "#333333" : "#1B1B1B"
+            border.width: 2; border.color: "#6E6E6E"
             Text { anchors.centerIn: parent; color: "#FFFFFF"; font.pixelSize: 34; text: "Close" }
             MouseArea { id: closeArea; anchors.fill: parent; onClicked: root.closeRequested() }
         }
@@ -375,7 +378,7 @@ Item {
             anchors.rightMargin: 16
             anchors.verticalCenter: parent.verticalCenter
             wrapMode: Text.WordWrap
-            color: "#8FA3B8"
+            color: "#A6A6A6"
             font.pixelSize: 24
             text: root.fullTried && !root._sb ? "Full screen needs gauges v0.11 or later in the status bar." : "Tap Full screen for bigger dials."
         }
@@ -386,8 +389,8 @@ Item {
             anchors.rightMargin: 24
             anchors.verticalCenter: parent.verticalCenter
             width: 220; height: 80; radius: 12
-            color: fullArea.pressed ? "#2A3440" : "#161C24"
-            border.width: 2; border.color: "#5A7A9A"
+            color: fullArea.pressed ? "#333333" : "#1B1B1B"
+            border.width: 2; border.color: "#6E6E6E"
             Text { anchors.centerIn: parent; color: "#FFFFFF"; font.pixelSize: 32; text: "Full screen" }
             MouseArea { id: fullArea; anchors.fill: parent; onClicked: root.openFull() }
         }
@@ -400,7 +403,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         height: visible ? implicitHeight + 8 : 0
         visible: !root.live
-        color: "#8FA3B8"
+        color: "#A6A6A6"
         font.pixelSize: 26
         text: root.reading ? "No new data - showing the last readings" : "Waiting for data (engine running and gauge box sending)"
     }
@@ -453,7 +456,7 @@ Item {
                         ctx.lineCap = "butt"
                         // track
                         ctx.lineWidth = R * 0.07
-                        ctx.strokeStyle = "#26303B"
+                        ctx.strokeStyle = "#2C2C2C"
                         ctx.beginPath(); ctx.arc(cx, cy, R * 0.92, a0, a0 + sweep, false); ctx.stroke()
                         // warning zones
                         var b = root.warnBand(dial.gid)
@@ -471,7 +474,7 @@ Item {
                         // ticks and numbers
                         var step = dial.sc[2]
                         var nT = Math.round((dial.sc[1] - dial.sc[0]) / step)
-                        ctx.fillStyle = "#B8C4D0"
+                        ctx.fillStyle = "#C4C4C4"
                         ctx.font = Math.round(R * 0.14) + "px sans-serif"
                         ctx.textAlign = "center"
                         ctx.textBaseline = "middle"
@@ -479,7 +482,7 @@ Item {
                             var x = dial.sc[0] + i * step / 2
                             var a = A(x)
                             var major = (i % 2) === 0
-                            ctx.strokeStyle = major ? "#D0D8E0" : "#5A6878"
+                            ctx.strokeStyle = major ? "#D8D8D8" : "#666666"
                             ctx.lineWidth = major ? R * 0.025 : R * 0.015
                             var r1 = R * (major ? 0.74 : 0.79), r2 = R * 0.86
                             ctx.beginPath()
@@ -507,7 +510,7 @@ Item {
                         width: dial.r * 0.06
                         height: dial.r * 0.14
                         radius: width / 2
-                        color: "#FF8A00"
+                        color: root.themeAccent
                     }
                 }
 
@@ -524,21 +527,21 @@ Item {
                         width: Math.max(4, dial.r * 0.035)
                         height: dial.r * 0.80 + dial.r * 0.12
                         radius: width / 2
-                        color: dial.hasV ? root.levelColor[dial.lvl] === "#FFFFFF" ? "#FF3B30" : root.levelColor[dial.lvl] : "#44505C"
+                        color: dial.hasV ? root.levelColor[dial.lvl] === "#FFFFFF" ? "#FF3B30" : root.levelColor[dial.lvl] : "#505050"
                         antialiasing: true
                     }
                 }
                 Rectangle {
                     anchors.centerIn: face
                     width: dial.r * 0.16; height: width; radius: width / 2
-                    color: "#1A222B"; border.width: 2; border.color: "#5A6878"
+                    color: "#1F1F1F"; border.width: 2; border.color: "#666666"
                 }
 
                 Text {
                     id: nameText
                     anchors.horizontalCenter: face.horizontalCenter
                     y: face.y + face.height / 2 + dial.r * 0.80
-                    color: "#8FA3B8"
+                    color: "#A6A6A6"
                     font.pixelSize: Math.round(dial.r * 0.12)
                     font.letterSpacing: 2
                     text: root.names[dial.gid]
@@ -547,7 +550,7 @@ Item {
                     id: valueText
                     anchors.horizontalCenter: face.horizontalCenter
                     y: face.y + face.height / 2 + dial.r * 0.14
-                    color: dial.hasV && root.live ? root.levelColor[dial.lvl] : "#6A7888"
+                    color: dial.hasV && root.live ? root.levelColor[dial.lvl] : "#787878"
                     font.pixelSize: Math.round(dial.r * 0.32)
                     font.bold: true
                     text: dial.hasV ? root.fmt(dial.gid, dial.v) : "--"
@@ -555,7 +558,7 @@ Item {
                 Text {
                     anchors.horizontalCenter: face.horizontalCenter
                     anchors.top: valueText.bottom
-                    color: "#8FA3B8"
+                    color: "#A6A6A6"
                     font.pixelSize: Math.round(dial.r * 0.11)
                     text: root.unitText(dial.gid) +
                           (typeof dial.pk === "number" && !isNaN(dial.pk) ? "   " + (dial.gid === "batt" ? "low " : "peak ") + root.fmt(dial.gid, dial.pk) : "")
@@ -567,7 +570,7 @@ Item {
     Text {
         anchors.centerIn: parent
         visible: root.dash.length === 0
-        color: "#8FA3B8"
+        color: "#A6A6A6"
         font.pixelSize: 30
         text: "No readings chosen. Pick them on the Gauges page."
     }
