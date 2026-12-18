@@ -13,6 +13,8 @@ import HmiGuiFramework.Controls 1.0
 // v0.7.7+) when the page opens and every 5 s until the box says "done". Shows the tune's
 // saved name if the box has one, else its CVN and calibration ID. No VIN (people
 // photograph screens). Hidden if the box can't be reached or has older firmware.
+// v0.16: "Prefer gauge box Wi-Fi" switch (config "wifiPrefer"): on a cold start, if SYNC
+// joined another network (home Wi-Fi), the status bar switches it to STGauge. US spellings.
 Item {
     id: root
 
@@ -47,6 +49,7 @@ Item {
     property bool unitBar: false       // false = psi
     property bool unitC: false         // false = °F
     property bool warnOn: false
+    property bool preferBox: false     // v0.16: config "wifiPrefer"
     property var warn: ({})
     property var peaks: ({})
     property bool loaded: false
@@ -100,6 +103,7 @@ Item {
         cfg.boost = unitBar ? "bar" : "psi"
         cfg.temp = unitC ? "C" : "F"
         cfg.warnOn = warnOn
+        cfg.wifiPrefer = preferBox
         cfg.warn = warn
         cfg.dash = dash
         if (extra) for (var e in extra) cfg[e] = extra[e]
@@ -129,6 +133,7 @@ Item {
                 unitBar = (c.boost === "bar")
                 unitC = (c.temp === "C")
                 warnOn = (c.warnOn === true)
+                preferBox = (c.wifiPrefer === true)
                 var w = {}
                 for (var k in warnDefaults) w[k] = (c.warn && typeof c.warn[k] === "number") ? c.warn[k] : warnDefaults[k]
                 warn = w
@@ -363,6 +368,18 @@ Item {
                 onToggleButtonClicked: { root.unitC = !root.unitC; root.save() }
             }
 
+            SettingsSwitch {
+                visible: root.gaugesOn
+                text: "Prefer gauge box Wi-Fi"
+                toggled: root.preferBox
+                enabled: root.loaded
+                infoButtonVisible: true
+                moreInfoPopupSize: HmiGui.Regular
+                moreInfoTitle: "Prefer gauge box Wi-Fi"
+                moreInfoText: "On: when the engine starts and SYNC joins another network, like your home Wi-Fi, SYNC is switched to the gauge box (STGauge) so the gauges work. Off: SYNC stays on that network and the gauges wait. Turn it off at home when SYNC needs internet (ModSync, updates). Takes effect at the next engine start."
+                onToggleButtonClicked: { root.preferBox = !root.preferBox; root.save() }
+            }
+
             // --- Gauge Dash (full-page dials) ---
             Loader { sourceComponent: sectionHeader; onLoaded: item.text = "Gauge Dash" }
 
@@ -462,12 +479,12 @@ Item {
 
             SettingsSwitch {
                 visible: root.gaugesOn
-                text: "Warning colours"
+                text: "Warning colors"
                 toggled: root.warnOn
                 enabled: root.loaded
                 infoButtonVisible: true
                 moreInfoPopupSize: HmiGui.Regular
-                moreInfoTitle: "Warning colours"
+                moreInfoTitle: "Warning colors"
                 moreInfoText: "A reading turns amber at its warning level and red when it goes well past it (8 °C / 15 °F, 2 psi, or 0.6 V below for the battery). Set a level for each reading you show below."
                 onToggleButtonClicked: { root.warnOn = !root.warnOn; root.save() }
             }

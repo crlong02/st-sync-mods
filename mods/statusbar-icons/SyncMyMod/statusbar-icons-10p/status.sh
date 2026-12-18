@@ -1,5 +1,5 @@
 #!/bin/sh
-# Mod Manager v6.11 status collector (v6.11: knows gauges v0.15.4; v6.10: knows gauges v0.15.3 (Gauges page with the tune line); v6.9: knows gauges v0.15.2; v6.8: knows gauges v0.15.1; v6.7: every mod of ours shows its version; v6.6: knows gauges v0.15; v6.5: Gauges and Status Bar Icons share the clock file, so the Gauges row also needs the Gauges page) (read-only). Called from the Mod Manager page
+# Mod Manager v7.0.2 status collector (v7.0.2: knows gauges v0.16 / Status Bar Icons v1.7.7; v7.0.1: names the ModSync overlay; v7.0: Mods hub, knows the Mods button v1.5; v6.11: knows gauges v0.15.4; v6.10: knows gauges v0.15.3 (Gauges page with the tune line); v6.9: knows gauges v0.15.2; v6.8: knows gauges v0.15.1; v6.7: every mod of ours shows its version; v6.6: knows gauges v0.15; v6.5: Gauges and Status Bar Icons share the clock file, so the Gauges row also needs the Gauges page) (read-only). Called from the Mod Manager page
 # through FMods qml2shell:  sh /fs/rwdata/modmanager/status.sh <token>
 # Writes /fs/tmpfs/modmanager.txt as lines:  section|label|value|state[|switch-id|settings-file]
 # (switch-id + settings-file: the page shows a live on/off toggle on that row).
@@ -45,7 +45,7 @@ while IFS='=' read -r k v; do
     case "$k" in "Version Number"*) ver=${v# } ;; esac
 done < /fs/mp/Version.inf
 row System "SYNC software" "${ver:-unknown}" info
-row System "Mod Manager" "v6.12" info
+row System "Mod Manager" "v7.0.2" info
 
 pidin info 2>/dev/null | while read -r line; do
     case "$line" in
@@ -64,8 +64,13 @@ for spec in "/fs/mp:System partition" "/fs/rwdata:Data partition" "/fs/images:Ma
         mb=$((avail / 1024))
         st=info; [ "$mb" -lt 50 ] && st=warn
         case "$dev" in
-            *overlay*)  # FMods overlay image: built to fit its contents, so always full
-                row Storage "FMods overlay image" "${mb} MB free ($pct used, normal)" info ;;
+            *overlay*)  # overlay images are built to fit their contents, so always full
+                case "$dev" in
+                    *modsync*) oname="ModSync overlay image" ;;
+                    *crack*) oname="FMods overlay image" ;;
+                    *) oname="Overlay image (${dev##*/})" ;;
+                esac
+                row Storage "$oname" "${mb} MB free ($pct used, normal)" info ;;
             *) row Storage "$name free" "${mb} MB ($pct used)" "$st" ;;
         esac
     done
@@ -106,6 +111,7 @@ switchedoff() { [ -f "$1" ] && grep '"on" *: *false' "$1" >/dev/null 2>&1; }
 # Gauges: the clock file (v0.9 adds the Status Bar Icons clock/temp switches)
 cur=$(sha "$QML/hmihome/+10inchP/StatusbarCenterContent.qml")
 case "$cur" in
+    d06e93978a59e3c39588354f3e8eec99eb1daca1873d1614f55e235b29107e15) gv="Installed (v0.16)"; gs=ok ;;
     41d489b488be107600b03c2a1910411ff26fb792f29036bc35cc623ff801b067) gv="Installed (v0.15.4)"; gs=ok ;;
     0aeb840c329302616a19130137ad3da1e2da8cc3f352a988edd39e9b7a8c3fad) gv="Installed (v0.15.2)"; gs=ok
         # v0.15.3 changed only the Gauges page (tune line)
@@ -144,6 +150,7 @@ sv="Installed"
 case "$(sha "$QML/hmisettings/customsettings/StatusBarIcons.qml")" in
     9a6d49e019b17c5eb9fae5528c72fb12a063d787278b68866663055ebb2a736f)
         case "$cur" in
+            d06e93978a59e3c39588354f3e8eec99eb1daca1873d1614f55e235b29107e15) sv="Installed (v1.7.7)" ;;
             41d489b488be107600b03c2a1910411ff26fb792f29036bc35cc623ff801b067) sv="Installed (v1.7.6)" ;;
             0aeb840c329302616a19130137ad3da1e2da8cc3f352a988edd39e9b7a8c3fad) sv="Installed (v1.7.5)" ;;
             04705ce5ffce4d692b68762c552504d44061e808c3da37b9bcab1d52210adfb0) sv="Installed (v1.7.4)" ;;
@@ -184,7 +191,9 @@ for conf in /fs/rwdata/modmanager/mods.d/*.conf; do
     # our own Mods button: the version comes from its menu bar file, whatever the registration says
     if [ "$id" = menubar-mods ]; then
         case "$(sha /fs/mp/fordhmi/imports/Hmi/Ford/+10inchP/MenuBar.qml)" in
-            0e2a702a8dc0581cf38df86b117de30f53dade2463adae61e143e371e09fda8a) version=v1.4.2 ;;
+            7998ea4572d85f134e500222d0b7453a6dd07a9715a3979366f6fe79a9d02da8) version=v1.5 ;;
+            c35a7d6ec59942f739dcec8c15047eb3decb6b4d556d16cf7e5d90a76c8699c5) version="v1.4.3, older" ;;
+            0e2a702a8dc0581cf38df86b117de30f53dade2463adae61e143e371e09fda8a) version="v1.4.2, older" ;;
             29c3537124d0f75a327a2b88bcb9bb1b0561aca5b502689f0d48749ecc84aff9) version="v1.4.1, older" ;;
             d715161788a599aadc0cf6408189a6ff93bceaa954b41a00695398f016c44053) version=v1.3.1 ;;
             c430ccc725e7048396001ab85ba8b96709100e54c8e334b2352d114be6f3d4b1) version="v1.2, older" ;;

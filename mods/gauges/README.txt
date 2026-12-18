@@ -1,4 +1,8 @@
-gauges-10p v0.15.4 - Gauges for the 10" portrait SYNC 3
+gauges-10p v0.16 - Gauges for the 10" portrait SYNC 3
+
+v0.16: "Prefer gauge box Wi-Fi" switch on the Gauges page. At a cold start, if SYNC joined
+another network (like home Wi-Fi): off = SYNC stays there and the gauges wait (no search,
+no popup); on = SYNC is switched to STGauge. Mod Manager status v7.0.2. US spellings.
 
 v0.15.4: the cold-start network search is left to finish (12 s) instead of
 being cancelled after 2 s. On 12-17 the cancelled search filled SYNC's list but

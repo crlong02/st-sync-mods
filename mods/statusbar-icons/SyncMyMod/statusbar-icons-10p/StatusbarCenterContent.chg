@@ -1,4 +1,4 @@
-CHG1 af530c1368962f5c436cf32fa7102f811b258f2d82e93018b90c6495ac61ffc6 41d489b488be107600b03c2a1910411ff26fb792f29036bc35cc623ff801b067
+CHG1 af530c1368962f5c436cf32fa7102f811b258f2d82e93018b90c6495ac61ffc6 d06e93978a59e3c39588354f3e8eec99eb1daca1873d1614f55e235b29107e15
 K 10
 A 7
 
@@ -106,7 +106,7 @@ S 1
 A 1
             enabled: statusBar_centerContent.sbiClock
 K 7
-A 678
+A 715
 
     // --- statusbar-icons-10p v1: show/hide status bar icons ---------------
     // Settings: /fs/rwdata/statusbar-icons/config.json, written by
@@ -400,6 +400,7 @@ A 678
                 gaugeBoostUnit = c.boost === "bar" ? "bar" : "psi"
                 gaugeTempUnit = c.temp === "C" ? "C" : "F"
                 gaugeSrc = c.src === "box" ? "box" : "file"
+                gaugeWifiPrefer = (c.wifiPrefer === true)
                 gaugeWifiFix = (c.wifiFix === false || c.wifiFix === "off") ? "off" : ((c.wifiFix === "join" || c.wifiFix === "quiet") ? "join" : "auto")
                 gaugeWarn = (c.warn && typeof c.warn === "object") ? c.warn : ({})
                 gaugeWarnOn = (c.warnOn === true)      // off until turned on from the Gauges page
@@ -596,6 +597,12 @@ A 678
     //         then close it; if Ford's Wi-Fi screen opened, go back (up to 3 steps). If SYNC
     //         still isn't connected 8 s later, join STGauge (10 s apart, up to ~50 s after the
     //         search). If the joins at 20 s ran but SYNC still isn't connected, the search runs at 50 s.
+    // v0.16: "Prefer gauge box Wi-Fi" (config.json "wifiPrefer", Gauges page). If SYNC is on
+    //        another network (home Wi-Fi, a hotspot) when this runs: with it off, leave SYNC
+    //        there and stop; with it on, switch to STGauge (select it, then
+    //        finalizeConnectToNetwork(), which is what Ford's "Connect" button in the
+    //        Connect-or-Forget popup calls), up to 3 times 15 s apart, searching first if
+    //        STGauge isn't in SYNC's list. Joins after the search switch the same way.
     // v0.15.4: the search is no longer cancelled after 2 s (12-17: the cancelled search filled
     //          SYNC's list but SYNC never connected, and the joins after it were ignored).
     // v0.15.2: the search runs by default and early (v0.15.1 had it off; it ran at 100 s).
@@ -604,6 +611,8 @@ A 678
     // and runs once per engine start. config.json "wifiFix": "join" = no search step,
     // "off" (or false) = nothing. What it did: /fs/rwdata/gauge/wifi-debug.txt.
     property string gaugeWifiFix: "auto"
+    property bool gaugeWifiPrefer: false   // v0.16
+    property int _wSwitches: 0             // v0.16: switches away from another network
     property double _wStart: 0       // first check after the engine started
     property int _wStage: 0          // 0 join, 2 search, 3 stop search, 4 join after search, 9 done
     property double _wSearchAt: 0    // when the search ran (v0.15.2)
@@ -619,7 +628,7 @@ A 678
     property var _wLogReq: null
     on_GaugeRunningChanged: if (_gaugeRunning) _wReset()
     function _wReset() {
-        _wStart = 0; _wStage = 0; _wNext = 0; _wJoins = 0; _wSearchAt = 0; _wJoinAfter = 0; _wMidNoted = false
+        _wStart = 0; _wStage = 0; _wNext = 0; _wJoins = 0; _wSearchAt = 0; _wJoinAfter = 0; _wMidNoted = false; _wSwitches = 0
         _wBackLeft = 0; _wDomBefore = undefined
     }
     Item {
@@ -650,6 +659,21 @@ A 678
     function _wJoined() {
         try { return _wConn() === "connected" && AL2HMIBridge.wifiSource.connectedNetwork === "STGauge" } catch (e) { return false }
     }
+    // v0.16: the network SYNC is connected to, if it is not STGauge ("" otherwise)
+    function _wOther() {
+        try {
+            var n = AL2HMIBridge.wifiSource.connectedNetwork
+            return (_wConn() === "connected" && n && n !== "STGauge") ? String(n) : ""
+        } catch (e) { return "" }
+    }
+    // v0.16: join STGauge; from another network use finalizeConnectToNetwork() like Ford's
+    // Connect button (connectToNetwork() only asks "Connect to or Forget?" then)
+    function _wJoinNet(a) {
+        AL2HMIBridge.wifiSource.hiddenNetworkPassword = ""
+        _hmiSettings.controller.selectCurrentNetwork(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9])
+        if (_wOther() !== "") _hmiSettings.controller.finalizeConnectToNetwork()
+        else _hmiSettings.controller.connectToNetwork()
+    }
     function _wFind() {
         for (var i = 0; i < wNets.count; i++) {
             var o = wNets.itemAt(i)
@@ -669,7 +693,7 @@ A 678
         l.push("+" + secs + "s " + s)
         var t = ""
         while (l.length > 0) {
-            t = new Date().toISOString() + " gauges v0.15.4\n" + l.join("\n") + "\n"
+            t = new Date().toISOString() + " gauges v0.16\n" + l.join("\n") + "\n"
             if (t.length <= 2000) break
             l.shift()
         }
@@ -720,22 +744,37 @@ A 678
         }
         if (gaugeWifiFix === "off" || gaugeSrc !== "box" || !gaugeOn) return
         if (_gGoodAt >= _wStart || _wJoined()) {
-            if (_wStage > 0 || _wJoins > 0) _wNote("box connected: " + _wState())
+            if (_wStage > 0 || _wJoins > 0 || _wSwitches > 0) _wNote("box connected: " + _wState())
             _wStage = 9
             return
         }
         if (!_wOn() || _wConn() === "connecting" || now < _wNext) return
         var age = now - _wStart
+        // v0.16: SYNC is on another network
+        var other = _wOther()
+        if (other !== "" && _wStage < 3) {
+            if (!gaugeWifiPrefer) { _wNote("on " + other + ", prefer box off: leaving SYNC there"); _wStage = 9; return }
+            if (age < 20000) return
+            var p = _wFind()
+            if (p && _wSwitches < 3) {
+                _wSwitches++
+                try { _wJoinNet(p.a); _wNote("switch from " + other + " to STGauge #" + _wSwitches + ": " + _wState()) }
+                catch (e) { _wNote("switch failed: " + e) }
+                _wNext = now + 15000
+                return
+            }
+            if (p) { _wNote("gave up switching from " + other + ": " + _wState()); _wStage = 9; return }
+            // STGauge not in SYNC's list: fall through to the search below
+            if (_wStage === 0) { _wNote("STGauge not in SYNC's list (on " + other + "): " + _wState()); _wStage = 2 }
+        }
         if (_wStage === 0) {
             if (age < 20000) return
             var g = _wFind()
             if (g) {
                 _wJoins++
                 try {
-                    AL2HMIBridge.wifiSource.hiddenNetworkPassword = ""
                     var a = g.a
-                    _hmiSettings.controller.selectCurrentNetwork(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9])
-                    _hmiSettings.controller.connectToNetwork()
+                    _wJoinNet(a)
                     _wNote("join STGauge #" + _wJoins + " (saved password " + a[6] + "): " + _wState())
                 } catch (e) { _wNote("join failed: " + e) }
                 _wNext = now + 15000
@@ -765,10 +804,8 @@ A 678
             if (s && _wJoins < 4) {
                 _wJoins++
                 try {
-                    AL2HMIBridge.wifiSource.hiddenNetworkPassword = ""
                     var b = s.a
-                    _hmiSettings.controller.selectCurrentNetwork(b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9])
-                    _hmiSettings.controller.connectToNetwork()
+                    _wJoinNet(b)
                     _wNote("join STGauge after search #" + _wJoins + ": " + _wState())
                 } catch (e) { _wNote("join failed: " + e) }
                 _wNext = now + 10000
