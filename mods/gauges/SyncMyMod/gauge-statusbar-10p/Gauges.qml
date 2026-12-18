@@ -15,6 +15,8 @@ import HmiGuiFramework.Controls 1.0
 // photograph screens). Hidden if the box can't be reached or has older firmware.
 // v0.16: "Prefer gauge box Wi-Fi" switch (config "wifiPrefer"): on a cold start, if SYNC
 // joined another network (home Wi-Fi), the status bar switches it to STGauge. US spellings.
+// v0.16.1: the switch is on by default (config "wifiPreferBox"; the v0.16 "wifiPrefer" key
+// is ignored, so a switch saved off by v0.16 starts on again).
 Item {
     id: root
 
@@ -49,7 +51,7 @@ Item {
     property bool unitBar: false       // false = psi
     property bool unitC: false         // false = °F
     property bool warnOn: false
-    property bool preferBox: false     // v0.16: config "wifiPrefer"
+    property bool preferBox: true      // v0.16.1: config "wifiPreferBox", on unless switched off
     property var warn: ({})
     property var peaks: ({})
     property bool loaded: false
@@ -103,7 +105,7 @@ Item {
         cfg.boost = unitBar ? "bar" : "psi"
         cfg.temp = unitC ? "C" : "F"
         cfg.warnOn = warnOn
-        cfg.wifiPrefer = preferBox
+        cfg.wifiPreferBox = preferBox
         cfg.warn = warn
         cfg.dash = dash
         if (extra) for (var e in extra) cfg[e] = extra[e]
@@ -133,7 +135,7 @@ Item {
                 unitBar = (c.boost === "bar")
                 unitC = (c.temp === "C")
                 warnOn = (c.warnOn === true)
-                preferBox = (c.wifiPrefer === true)
+                preferBox = (c.wifiPreferBox !== false)
                 var w = {}
                 for (var k in warnDefaults) w[k] = (c.warn && typeof c.warn[k] === "number") ? c.warn[k] : warnDefaults[k]
                 warn = w

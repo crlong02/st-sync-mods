@@ -1,4 +1,4 @@
-CHG1 af530c1368962f5c436cf32fa7102f811b258f2d82e93018b90c6495ac61ffc6 d06e93978a59e3c39588354f3e8eec99eb1daca1873d1614f55e235b29107e15
+CHG1 af530c1368962f5c436cf32fa7102f811b258f2d82e93018b90c6495ac61ffc6 f5b06ad86a8a7e8a778efb102d68151ac0d9c2d3d87c360f088730b97ea73e47
 K 10
 A 7
 
@@ -106,7 +106,7 @@ S 1
 A 1
             enabled: statusBar_centerContent.sbiClock
 K 7
-A 715
+A 717
 
     // --- statusbar-icons-10p v1: show/hide status bar icons ---------------
     // Settings: /fs/rwdata/statusbar-icons/config.json, written by
@@ -400,7 +400,7 @@ A 715
                 gaugeBoostUnit = c.boost === "bar" ? "bar" : "psi"
                 gaugeTempUnit = c.temp === "C" ? "C" : "F"
                 gaugeSrc = c.src === "box" ? "box" : "file"
-                gaugeWifiPrefer = (c.wifiPrefer === true)
+                gaugeWifiPrefer = (c.wifiPreferBox !== false)
                 gaugeWifiFix = (c.wifiFix === false || c.wifiFix === "off") ? "off" : ((c.wifiFix === "join" || c.wifiFix === "quiet") ? "join" : "auto")
                 gaugeWarn = (c.warn && typeof c.warn === "object") ? c.warn : ({})
                 gaugeWarnOn = (c.warnOn === true)      // off until turned on from the Gauges page
@@ -597,6 +597,8 @@ A 715
     //         then close it; if Ford's Wi-Fi screen opened, go back (up to 3 steps). If SYNC
     //         still isn't connected 8 s later, join STGauge (10 s apart, up to ~50 s after the
     //         search). If the joins at 20 s ran but SYNC still isn't connected, the search runs at 50 s.
+    // v0.16.1: the switch is on unless turned off (config "wifiPreferBox"; the v0.16
+    //          "wifiPrefer" key is ignored), so a home network no longer keeps the box off.
     // v0.16: "Prefer gauge box Wi-Fi" (config.json "wifiPrefer", Gauges page). If SYNC is on
     //        another network (home Wi-Fi, a hotspot) when this runs: with it off, leave SYNC
     //        there and stop; with it on, switch to STGauge (select it, then
@@ -611,7 +613,7 @@ A 715
     // and runs once per engine start. config.json "wifiFix": "join" = no search step,
     // "off" (or false) = nothing. What it did: /fs/rwdata/gauge/wifi-debug.txt.
     property string gaugeWifiFix: "auto"
-    property bool gaugeWifiPrefer: false   // v0.16
+    property bool gaugeWifiPrefer: true    // v0.16.1: on unless switched off
     property int _wSwitches: 0             // v0.16: switches away from another network
     property double _wStart: 0       // first check after the engine started
     property int _wStage: 0          // 0 join, 2 search, 3 stop search, 4 join after search, 9 done
@@ -693,7 +695,7 @@ A 715
         l.push("+" + secs + "s " + s)
         var t = ""
         while (l.length > 0) {
-            t = new Date().toISOString() + " gauges v0.16\n" + l.join("\n") + "\n"
+            t = new Date().toISOString() + " gauges v0.16.1\n" + l.join("\n") + "\n"
             if (t.length <= 2000) break
             l.shift()
         }

@@ -1,5 +1,5 @@
 . "$(dirname "$0")/sim.sh"
-CS=custom-settings-10p-v3.1-usb; G=gauges-10p-v0.16-usb; SBI=statusbar-icons-10p-v1.7.7-usb; MB=menubar-mods-10p-v1.5-usb; MM=mod-manager-10p-v7.0.2-usb
+CS=custom-settings-10p-v3.1-usb; G=gauges-10p-v0.16.1-usb; SBI=statusbar-icons-10p-v1.7.8-usb; MB=menubar-mods-10p-v1.5-usb; MM=mod-manager-10p-v7.0.3-usb
 echo "### 1. fresh truck: Custom Settings, Mod Manager, Status Bar Icons, Gauges, Mods button"
 new_truck s1
 for p in $CS $MM $SBI $G $MB; do run $p INSTALL; done; state; mm_rows
@@ -74,3 +74,8 @@ new_truck s20
 for p in $CS mod-manager-10p-v6.6-usb statusbar-icons-10p-v1.7.2-usb gauges-10p-v0.14-usb menubar-mods-10p-v1.3.1-usb gauges-10p-v0.15-usb menubar-mods-10p-v1.4.1-usb mod-manager-10p-v6.8-usb gauges-10p-v0.15.1-usb menubar-mods-10p-v1.4.2-usb gauges-10p-v0.15.3-usb gauges-10p-v0.15.4-usb mod-manager-10p-v7.0-usb $MB mod-manager-10p-v7.0.1-usb; do run $p INSTALL >/dev/null; done; state; mm_rows
 run $G INSTALL; state; mm_rows; run $SBI INSTALL; run $MM INSTALL; run $G INSTALL; state; mm_rows
 run $G UNINSTALL; state; mm_rows; run $G INSTALL; state
+echo "### 21. truck this morning (Gauges v0.16, SBI v1.7.7, Mod Manager v7.0.2) -> Gauges v0.16.1, then SBI v1.7.8 and Mod Manager v7.0.3, reruns"
+new_truck s21
+for p in $CS mod-manager-10p-v6.6-usb gauges-10p-v0.15.4-usb mod-manager-10p-v7.0.1-usb $MB gauges-10p-v0.16-usb statusbar-icons-10p-v1.7.7-usb mod-manager-10p-v7.0.2-usb; do run $p INSTALL >/dev/null; done; state; mm_rows
+run $G INSTALL; state; mm_rows; run $SBI INSTALL; run $MM INSTALL; run $G INSTALL; state; mm_rows
+run $G UNINSTALL; state; mm_rows; run $G INSTALL; state; mm_rows

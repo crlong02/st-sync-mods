@@ -1,4 +1,8 @@
-gauges-10p v0.16 - Gauges for the 10" portrait SYNC 3
+gauges-10p v0.16.1 - Gauges for the 10" portrait SYNC 3
+
+v0.16.1: "Prefer gauge box Wi-Fi" is ON by default. With it off, v0.16 left SYNC on home
+Wi-Fi when parked at home, so the box never connected. A switch saved off by v0.16 starts
+on again (new config key "wifiPreferBox"). Mod Manager status v7.0.3.
 
 v0.16: "Prefer gauge box Wi-Fi" switch on the Gauges page. At a cold start, if SYNC joined
 another network (like home Wi-Fi): off = SYNC stays there and the gauges wait (no search,
