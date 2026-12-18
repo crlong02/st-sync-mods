@@ -1,4 +1,6 @@
-restore-mods v2.9
+restore-mods v2.10
+
+v2.10: also puts back Mod Manager status script v7.1.1.
 
 v2.9: also puts back Mod Manager status script v7.1.
 

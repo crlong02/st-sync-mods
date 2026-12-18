@@ -5,11 +5,11 @@ The source for every SYNC 3 USB stick. Built stick zips are attached to [Release
 | Folder | Stick | Version |
 |---|---|---|
 | `custom-settings/` | custom-settings-10p | v3.1 |
-| `mod-manager/` | mod-manager-10p | v7.1 |
-| `statusbar-icons/` | statusbar-icons-10p | v1.8 |
-| `gauges/` | gauges-10p | v0.17 |
+| `mod-manager/` | mod-manager-10p | v7.1.1 |
+| `statusbar-icons/` | statusbar-icons-10p | v1.8.1 |
+| `gauges/` | gauges-10p | v0.17.1 |
 | `menubar-mods/` | menubar-mods-10p (Mods button) | v1.4.2 (Android Auto return test) |
-| `backup-mods/`, `restore-mods/` | toolkit | backup v3, restore v2.9 |
+| `backup-mods/`, `restore-mods/` | toolkit | backup v3, restore v2.10 |
 
 Install order on a fresh truck: **Custom Settings → Mod Manager → Status Bar Icons and/or Gauges → Mods button**. (Install Mod Manager before the Mods button, or the button's on/off switch won't show in Mod Manager.)
 

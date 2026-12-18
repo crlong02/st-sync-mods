@@ -10,6 +10,10 @@ import AL2HMIBridge 1.0 as AL2HMIBridge
 // v0.11.2 SAFETY: the full-screen view closes itself (and won't open) while
 // the reverse camera, any Ford popup, a see-through view (camera/nav) or a
 // 911 screen is up. v0.11.1 drew over the camera.
+// v0.17.1: Ford's volume and climate-temperature popups no longer push the
+// full-screen dash aside: it stays up and shows its own short readout. Every
+// other popup, the camera and 911 still make it step aside. Day mode: the page
+// and dials draw light (grays inverted) when Ford's palette is the day one.
 // v0.12: opened from Custom Settings it goes full screen straight away, by
 // asking the status bar (gauges v0.11+) to open its overlay; the dials drawn
 // inside the Custom Settings page are only the fallback.
@@ -28,6 +32,30 @@ Item {
     // v0.17 / v7.1: our accent follows Ford's theme (blue stock, red with the color theme mod)
     readonly property color themeAccent: (UiTheme.palette && UiTheme.palette.activatedMenuBarFontColor !== undefined)
                                          ? UiTheme.palette.activatedMenuBarFontColor : "#1E9FE3"
+    // v0.17.1: day mode = Ford's palette text is dark; our grays are then inverted
+    readonly property bool dayMode: {
+        try { var c = UiTheme.palette.fontColor; return (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) < 0.5 } catch (e) { return false }
+    }
+    function tc(c) {
+        if (!dayMode) return c
+        var q = Qt.darker(c, 1.0)
+        return Qt.rgba(1 - q.r, 1 - q.g, 1 - q.b, 1)
+    }
+    function tcs(c) { return "" + tc(c) }
+    // v0.17.1: Ford popups that may show over the full-screen dash (volume, climate temps)
+    readonly property var peekNames: ["SystemVolumeRepeaterPopup", "LeftTemperatureRepeater", "RightTemperatureRepeater"]
+    readonly property var _popup: { try { return ViewManager.activePopup } catch (e) { return null } }
+    readonly property string peekName: (_popup && !_popup.hiding && peekNames.indexOf(_popup.objectName) >= 0) ? _popup.objectName : ""
+    function peekText() {
+        var p = _popup
+        if (!p || peekName === "") return ""
+        var label = peekName === "SystemVolumeRepeaterPopup" ? "Volume"
+                  : peekName === "LeftTemperatureRepeater" ? "Driver temp" : "Passenger temp"
+        try { if (peekName === "SystemVolumeRepeaterPopup" && p.labelText) label = p.labelText() } catch (e1) { }
+        var v = ""
+        try { v = (p.valueLabel !== undefined && p.valueLabel !== "") ? p.valueLabel : Math.round(p.value) } catch (e2) { }
+        return label + "  " + v
+    }
 
     property string title: "Gauge Dash"
     property string icon: "settings/icon_speed_limiter"
@@ -46,7 +74,10 @@ Item {
             var st = AL2HMIBridge.rvcSource.rvcState
             if (st !== undefined && st !== AL2HMIBridge.RVCSource.RVCStatusOff) return "rvcState " + st
         } catch (e2) { }
-        try { if (ViewManager.activePopup && !ViewManager.activePopup.hiding) return "popup" } catch (e3) { }
+        try {
+            var pp = ViewManager.activePopup
+            if (pp && !pp.hiding && root.peekNames.indexOf(pp.objectName) < 0) return "popup"
+        } catch (e3) { }
         try { if (ViewManager.activeViewItem && ViewManager.activeViewItem.transparentWindow) return "see-through view" } catch (e4) { }
         try { if (ViewController.transparentWindowPopupShown) return "see-through popup" } catch (e5) { }
         try { if (AL2HMIBridge.eaPhoneSource.eventsBlocked) return "911" } catch (e6) { }
@@ -227,6 +258,7 @@ Item {
         return v >= b[1] ? 2 : (v >= b[0] ? 1 : 0)
     }
     readonly property var levelColor: ["#FFFFFF", "#FFB300", "#FF5252"]
+    function lvlColor(l) { return l === 0 ? tc("#FFFFFF") : levelColor[l] }   // v0.17.1: normal text dark in day mode
 
     // peak in display units: highest (lowest for battery); eth has none
     function peak(id) {
@@ -331,9 +363,19 @@ Item {
     Timer { interval: 500; repeat: true; running: root.running; triggeredOnStart: true; onTriggered: root.poll() }
 
     // ---------------- layout ----------------
-    Rectangle { anchors.fill: parent; color: "#080808" }
+    Rectangle { anchors.fill: parent; color: root.tc("#080808") }
     // swallow taps so nothing underneath reacts while the dash is up
     MouseArea { anchors.fill: parent; enabled: root.overlay }
+    // v0.17.1: our own readout while Ford's volume or temperature popup is up
+    Rectangle {
+        z: 10
+        visible: root.overlay && root.peekName !== ""
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top; anchors.topMargin: 130
+        width: peekLabel.implicitWidth + 80; height: 96; radius: 16
+        color: root.tc("#1B1B1B"); border.width: 3; border.color: root.themeAccent
+        Text { id: peekLabel; anchors.centerIn: parent; color: root.tc("#FFFFFF"); font.pixelSize: 44; text: root.peekText() }
+    }
 
     Item {
         id: header
@@ -346,7 +388,7 @@ Item {
             anchors.left: parent.left
             anchors.leftMargin: 32
             anchors.verticalCenter: parent.verticalCenter
-            color: "#FFFFFF"
+            color: root.tc("#FFFFFF")
             font.pixelSize: 40
             text: "Gauges"
         }
@@ -357,9 +399,9 @@ Item {
             anchors.rightMargin: 24
             anchors.verticalCenter: parent.verticalCenter
             width: 150; height: 84; radius: 12
-            color: closeArea.pressed ? "#333333" : "#1B1B1B"
-            border.width: 2; border.color: "#6E6E6E"
-            Text { anchors.centerIn: parent; color: "#FFFFFF"; font.pixelSize: 34; text: "Close" }
+            color: closeArea.pressed ? root.tc("#333333") : root.tc("#1B1B1B")
+            border.width: 2; border.color: root.tc("#6E6E6E")
+            Text { anchors.centerIn: parent; color: root.tc("#FFFFFF"); font.pixelSize: 34; text: "Close" }
             MouseArea { id: closeArea; anchors.fill: parent; onClicked: root.closeRequested() }
         }
     }
@@ -378,7 +420,7 @@ Item {
             anchors.rightMargin: 16
             anchors.verticalCenter: parent.verticalCenter
             wrapMode: Text.WordWrap
-            color: "#A6A6A6"
+            color: root.tc("#A6A6A6")
             font.pixelSize: 24
             text: root.fullTried && !root._sb ? "Full screen needs gauges v0.11 or later in the status bar." : "Tap Full screen for bigger dials."
         }
@@ -389,9 +431,9 @@ Item {
             anchors.rightMargin: 24
             anchors.verticalCenter: parent.verticalCenter
             width: 220; height: 80; radius: 12
-            color: fullArea.pressed ? "#333333" : "#1B1B1B"
-            border.width: 2; border.color: "#6E6E6E"
-            Text { anchors.centerIn: parent; color: "#FFFFFF"; font.pixelSize: 32; text: "Full screen" }
+            color: fullArea.pressed ? root.tc("#333333") : root.tc("#1B1B1B")
+            border.width: 2; border.color: root.tc("#6E6E6E")
+            Text { anchors.centerIn: parent; color: root.tc("#FFFFFF"); font.pixelSize: 32; text: "Full screen" }
             MouseArea { id: fullArea; anchors.fill: parent; onClicked: root.openFull() }
         }
     }
@@ -403,7 +445,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         height: visible ? implicitHeight + 8 : 0
         visible: !root.live
-        color: "#A6A6A6"
+        color: root.tc("#A6A6A6")
         font.pixelSize: 26
         text: root.reading ? "No new data - showing the last readings" : "Waiting for data (engine running and gauge box sending)"
     }
@@ -440,6 +482,8 @@ Item {
                 function ang(x) { return -135 + 270 * frac(x) }
                 readonly property string bandKey: JSON.stringify(root.warnBand(gid)) + sc.join(",")
                 onBandKeyChanged: face.requestPaint()
+                readonly property bool dm: root.dayMode
+                onDmChanged: face.requestPaint()
 
                 Canvas {
                     id: face
@@ -456,7 +500,7 @@ Item {
                         ctx.lineCap = "butt"
                         // track
                         ctx.lineWidth = R * 0.07
-                        ctx.strokeStyle = "#2C2C2C"
+                        ctx.strokeStyle = root.tcs("#2C2C2C")
                         ctx.beginPath(); ctx.arc(cx, cy, R * 0.92, a0, a0 + sweep, false); ctx.stroke()
                         // warning zones
                         var b = root.warnBand(dial.gid)
@@ -474,7 +518,7 @@ Item {
                         // ticks and numbers
                         var step = dial.sc[2]
                         var nT = Math.round((dial.sc[1] - dial.sc[0]) / step)
-                        ctx.fillStyle = "#C4C4C4"
+                        ctx.fillStyle = root.tcs("#C4C4C4")
                         ctx.font = Math.round(R * 0.14) + "px sans-serif"
                         ctx.textAlign = "center"
                         ctx.textBaseline = "middle"
@@ -482,7 +526,7 @@ Item {
                             var x = dial.sc[0] + i * step / 2
                             var a = A(x)
                             var major = (i % 2) === 0
-                            ctx.strokeStyle = major ? "#D8D8D8" : "#666666"
+                            ctx.strokeStyle = major ? root.tcs("#D8D8D8") : root.tcs("#666666")
                             ctx.lineWidth = major ? R * 0.025 : R * 0.015
                             var r1 = R * (major ? 0.74 : 0.79), r2 = R * 0.86
                             ctx.beginPath()
@@ -527,21 +571,21 @@ Item {
                         width: Math.max(4, dial.r * 0.035)
                         height: dial.r * 0.80 + dial.r * 0.12
                         radius: width / 2
-                        color: dial.hasV ? root.levelColor[dial.lvl] === "#FFFFFF" ? "#FF3B30" : root.levelColor[dial.lvl] : "#505050"
+                        color: dial.hasV ? root.levelColor[dial.lvl] === "#FFFFFF" ? "#FF3B30" : root.levelColor[dial.lvl] : root.tc("#505050")
                         antialiasing: true
                     }
                 }
                 Rectangle {
                     anchors.centerIn: face
                     width: dial.r * 0.16; height: width; radius: width / 2
-                    color: "#1F1F1F"; border.width: 2; border.color: "#666666"
+                    color: root.tc("#1F1F1F"); border.width: 2; border.color: root.tc("#666666")
                 }
 
                 Text {
                     id: nameText
                     anchors.horizontalCenter: face.horizontalCenter
                     y: face.y + face.height / 2 + dial.r * 0.80
-                    color: "#A6A6A6"
+                    color: root.tc("#A6A6A6")
                     font.pixelSize: Math.round(dial.r * 0.12)
                     font.letterSpacing: 2
                     text: root.names[dial.gid]
@@ -550,7 +594,7 @@ Item {
                     id: valueText
                     anchors.horizontalCenter: face.horizontalCenter
                     y: face.y + face.height / 2 + dial.r * 0.14
-                    color: dial.hasV && root.live ? root.levelColor[dial.lvl] : "#787878"
+                    color: dial.hasV && root.live ? root.lvlColor(dial.lvl) : root.tc("#787878")
                     font.pixelSize: Math.round(dial.r * 0.32)
                     font.bold: true
                     text: dial.hasV ? root.fmt(dial.gid, dial.v) : "--"
@@ -558,7 +602,7 @@ Item {
                 Text {
                     anchors.horizontalCenter: face.horizontalCenter
                     anchors.top: valueText.bottom
-                    color: "#A6A6A6"
+                    color: root.tc("#A6A6A6")
                     font.pixelSize: Math.round(dial.r * 0.11)
                     text: root.unitText(dial.gid) +
                           (typeof dial.pk === "number" && !isNaN(dial.pk) ? "   " + (dial.gid === "batt" ? "low " : "peak ") + root.fmt(dial.gid, dial.pk) : "")
@@ -570,7 +614,7 @@ Item {
     Text {
         anchors.centerIn: parent
         visible: root.dash.length === 0
-        color: "#A6A6A6"
+        color: root.tc("#A6A6A6")
         font.pixelSize: 30
         text: "No readings chosen. Pick them on the Gauges page."
     }

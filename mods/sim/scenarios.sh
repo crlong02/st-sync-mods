@@ -1,5 +1,5 @@
 . "$(dirname "$0")/sim.sh"
-CS=custom-settings-10p-v3.1-usb; G=gauges-10p-v0.17-usb; SBI=statusbar-icons-10p-v1.8-usb; MB=menubar-mods-10p-v1.5-usb; MM=mod-manager-10p-v7.1-usb
+CS=custom-settings-10p-v3.1-usb; G=gauges-10p-v0.17.1-usb; SBI=statusbar-icons-10p-v1.8.1-usb; MB=menubar-mods-10p-v1.5-usb; MM=mod-manager-10p-v7.1.1-usb
 echo "### 1. fresh truck: Custom Settings, Mod Manager, Status Bar Icons, Gauges, Mods button"
 new_truck s1
 for p in $CS $MM $SBI $G $MB; do run $p INSTALL; done; state; mm_rows
@@ -85,3 +85,7 @@ for p in $CS mod-manager-10p-v6.6-usb gauges-10p-v0.15.4-usb mod-manager-10p-v7.
 run $G INSTALL; state; mm_rows; ls -l "$ROOT/fs/rwdata/gauge/lag.txt" 2>/dev/null | awk '{print "  lag.txt", $5}'
 run $MM INSTALL; run $SBI INSTALL; run $G INSTALL; run $MM INSTALL; state; mm_rows
 run $G UNINSTALL; state; mm_rows
+echo "### 23. truck now (Gauges v0.17, Mod Manager v7.1) -> Gauges v0.17.1, Mod Manager v7.1.1, reruns"
+new_truck s23
+for p in $CS mod-manager-10p-v6.6-usb gauges-10p-v0.15.4-usb mod-manager-10p-v7.0.1-usb $MB gauges-10p-v0.16-usb statusbar-icons-10p-v1.7.7-usb mod-manager-10p-v7.0.2-usb gauges-10p-v0.16.1-usb gauges-10p-v0.17-usb mod-manager-10p-v7.1-usb; do run $p INSTALL >/dev/null; done; state; mm_rows
+run $G INSTALL; state; mm_rows; run $MM INSTALL; run $SBI INSTALL; run $G INSTALL; state; mm_rows

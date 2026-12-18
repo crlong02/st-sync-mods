@@ -1,5 +1,5 @@
 #!/bin/sh
-# Mod Manager v7.1 status collector (v7.1: knows gauges v0.17 / Status Bar Icons v1.8; v7.0.3: knows gauges v0.16.1 / Status Bar Icons v1.7.8; v7.0.2: knows gauges v0.16 / Status Bar Icons v1.7.7; v7.0.1: names the ModSync overlay; v7.0: Mods hub, knows the Mods button v1.5; v6.11: knows gauges v0.15.4; v6.10: knows gauges v0.15.3 (Gauges page with the tune line); v6.9: knows gauges v0.15.2; v6.8: knows gauges v0.15.1; v6.7: every mod of ours shows its version; v6.6: knows gauges v0.15; v6.5: Gauges and Status Bar Icons share the clock file, so the Gauges row also needs the Gauges page) (read-only). Called from the Mod Manager page
+# Mod Manager v7.1.1 status collector (v7.1.1: knows gauges v0.17.1 / Status Bar Icons v1.8.1; v7.1: knows gauges v0.17 / Status Bar Icons v1.8; v7.0.3: knows gauges v0.16.1 / Status Bar Icons v1.7.8; v7.0.2: knows gauges v0.16 / Status Bar Icons v1.7.7; v7.0.1: names the ModSync overlay; v7.0: Mods hub, knows the Mods button v1.5; v6.11: knows gauges v0.15.4; v6.10: knows gauges v0.15.3 (Gauges page with the tune line); v6.9: knows gauges v0.15.2; v6.8: knows gauges v0.15.1; v6.7: every mod of ours shows its version; v6.6: knows gauges v0.15; v6.5: Gauges and Status Bar Icons share the clock file, so the Gauges row also needs the Gauges page) (read-only). Called from the Mod Manager page
 # through FMods qml2shell:  sh /fs/rwdata/modmanager/status.sh <token>
 # Writes /fs/tmpfs/modmanager.txt as lines:  section|label|value|state[|switch-id|settings-file]
 # (switch-id + settings-file: the page shows a live on/off toggle on that row).
@@ -45,7 +45,7 @@ while IFS='=' read -r k v; do
     case "$k" in "Version Number"*) ver=${v# } ;; esac
 done < /fs/mp/Version.inf
 row System "SYNC software" "${ver:-unknown}" info
-row System "Mod Manager" "v7.1" info
+row System "Mod Manager" "v7.1.1" info
 
 pidin info 2>/dev/null | while read -r line; do
     case "$line" in
@@ -111,6 +111,7 @@ switchedoff() { [ -f "$1" ] && grep '"on" *: *false' "$1" >/dev/null 2>&1; }
 # Gauges: the clock file (v0.9 adds the Status Bar Icons clock/temp switches)
 cur=$(sha "$QML/hmihome/+10inchP/StatusbarCenterContent.qml")
 case "$cur" in
+    aa61d21dc923edbed15a5ca41acc76a19e97782d3ab85a52ede922387ac1d2f5) gv="Installed (v0.17.1)"; gs=ok ;;
     6fb07343aebf4fef9f02e97c03458a1412ee012eb3efda511ad9994be53fafe9) gv="Installed (v0.17)"; gs=ok ;;
     f5b06ad86a8a7e8a778efb102d68151ac0d9c2d3d87c360f088730b97ea73e47) gv="Installed (v0.16.1)"; gs=ok ;;
     d06e93978a59e3c39588354f3e8eec99eb1daca1873d1614f55e235b29107e15) gv="Installed (v0.16)"; gs=ok ;;
@@ -152,6 +153,7 @@ sv="Installed"
 case "$(sha "$QML/hmisettings/customsettings/StatusBarIcons.qml")" in
     9a6d49e019b17c5eb9fae5528c72fb12a063d787278b68866663055ebb2a736f)
         case "$cur" in
+            aa61d21dc923edbed15a5ca41acc76a19e97782d3ab85a52ede922387ac1d2f5) sv="Installed (v1.8.1)" ;;
             6fb07343aebf4fef9f02e97c03458a1412ee012eb3efda511ad9994be53fafe9) sv="Installed (v1.8)" ;;
             f5b06ad86a8a7e8a778efb102d68151ac0d9c2d3d87c360f088730b97ea73e47) sv="Installed (v1.7.8)" ;;
             d06e93978a59e3c39588354f3e8eec99eb1daca1873d1614f55e235b29107e15) sv="Installed (v1.7.7)" ;;

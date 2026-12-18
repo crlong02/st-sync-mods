@@ -1,4 +1,4 @@
-CHG1 af530c1368962f5c436cf32fa7102f811b258f2d82e93018b90c6495ac61ffc6 6fb07343aebf4fef9f02e97c03458a1412ee012eb3efda511ad9994be53fafe9
+CHG1 af530c1368962f5c436cf32fa7102f811b258f2d82e93018b90c6495ac61ffc6 aa61d21dc923edbed15a5ca41acc76a19e97782d3ab85a52ede922387ac1d2f5
 K 10
 A 7
 
@@ -106,7 +106,7 @@ S 1
 A 1
             enabled: statusBar_centerContent.sbiClock
 K 7
-A 800
+A 805
 
     // --- statusbar-icons-10p v1: show/hide status bar icons ---------------
     // Settings: /fs/rwdata/statusbar-icons/config.json, written by
@@ -613,6 +613,8 @@ A 800
     property string gaugeWifiFix: "auto"
     property bool gaugeWifiPrefer: true    // v0.16.1: on unless switched off
     property int _wSwitches: 0             // v0.16: switches away from another network
+    property int _wRounds: 0               // v0.17.1: second search-and-join round after giving up
+    property double _wConnSince: 0         // v0.17.1: when SYNC started saying "connecting"
     property double _wStart: 0       // first check after the engine started
     property int _wStage: 0          // 0 join, 2 search, 3 stop search, 4 join after search, 9 done
     property double _wSearchAt: 0    // when the search ran (v0.15.2)
@@ -629,7 +631,7 @@ A 800
     on_GaugeRunningChanged: if (_gaugeRunning) _wReset()
     function _wReset() {
         _wStart = 0; _wStage = 0; _wNext = 0; _wJoins = 0; _wSearchAt = 0; _wJoinAfter = 0; _wMidNoted = false; _wSwitches = 0
-        _wBackLeft = 0; _wDomBefore = undefined
+        _wBackLeft = 0; _wDomBefore = undefined; _wRounds = 0; _wConnSince = 0
     }
     Item {
         visible: false; width: 0; height: 0
@@ -671,7 +673,9 @@ A 800
     function _wJoinNet(a) {
         AL2HMIBridge.wifiSource.hiddenNetworkPassword = ""
         _hmiSettings.controller.selectCurrentNetwork(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9])
-        if (_wOther() !== "") _hmiSettings.controller.finalizeConnectToNetwork()
+        // v0.17.1: a saved STGauge is joined the way Ford's own Connect button does it
+        // (odd-numbered tries), with Ford's list-tap call on the even ones in case that is what works
+        if (_wOther() !== "" || (a[6] && _wJoins % 2 === 1)) _hmiSettings.controller.finalizeConnectToNetwork()
         else _hmiSettings.controller.connectToNetwork()
     }
     function _wFind() {
@@ -693,7 +697,7 @@ A 800
         l.push("+" + secs + "s " + s)
         var t = ""
         while (l.length > 0) {
-            t = new Date().toISOString() + " gauges v0.17\n" + l.join("\n") + "\n"
+            t = new Date().toISOString() + " gauges v0.17.1\n" + l.join("\n") + "\n"
             if (t.length <= 2000) break
             l.shift()
         }
@@ -748,7 +752,9 @@ A 800
             _wStage = 9
             return
         }
-        if (!_wOn() || _wConn() === "connecting" || now < _wNext) return
+        // v0.17.1: "connecting" is waited out for 30 s at most, then we carry on anyway
+        if (_wConn() === "connecting") { if (_wConnSince === 0) _wConnSince = now } else _wConnSince = 0
+        if (!_wOn() || (_wConnSince > 0 && now - _wConnSince < 30000) || now < _wNext) return
         var age = now - _wStart
         // v0.16: SYNC is on another network
         var other = _wOther()
@@ -798,7 +804,11 @@ A 800
         }
         // after the search: SYNC usually joins on its own; if not, join STGauge once it shows
         if (_wStage === 4) {
-            if (now - _wSearchAt > 50000) { _wNote("gave up: " + _wState()); _wStage = 9; return }
+            if (now - _wSearchAt > 50000) {
+                // v0.17.1: one more search-and-join round a minute later
+                if (_wRounds < 1) { _wRounds++; _wNote("no box yet, second round in 60 s: " + _wState()); _wStage = 2; _wJoins = 0; _wNext = now + 60000; return }
+                _wNote("gave up: " + _wState()); _wStage = 9; return
+            }
             if (now < _wJoinAfter) return
             var s = _wFind()
             if (s && _wJoins < 4) {
@@ -829,20 +839,15 @@ A 800
     property real _quietUntil: 0
     property real _lastSwitch: 0
     readonly property int _vmDomain: ViewManager.activeDomain
-    readonly property string _vmView: ViewManager.activeView
-    readonly property var _vmItem: ViewManager.activeViewItem
-    property string _lagFrom: ""
     property real _lagLast: 0
     property var _lagLines: []
     property bool _lagDirty: false
     property real _lagFlushAt: 0
     property var _lagReq: null
     function _quiet() { var n = Date.now(); _quietUntil = n + 1500; _lastSwitch = n }
-    on_VmDomainChanged: { _quiet(); _lagNote("menu " + _vmDomain) }
-    on_VmViewChanged: { _quiet(); _lagFrom = _vmView; _lagNote("view " + _vmView) }
-    on_VmItemChanged: if (_lagFrom !== "" && _lastSwitch > 0) {
-        _lagNote("shown " + _lagFrom + " in " + (Date.now() - _lastSwitch) + " ms"); _lagFrom = ""
-    }
+    readonly property var _domNames: ({ 1: "Home", 2: "Phone", 3: "Media", 4: "Apps", 5: "Navigation", 6: "Settings/Mods",
+        7: "Climate", 12: "Projection", 15: "CarPlay", 16: "Android Auto", 17: "Projected navigation", 18: "Screen off" })
+    on_VmDomainChanged: { _quiet(); _lagNote("menu " + (_domNames[_vmDomain] || _vmDomain)) }
     function _lagStamp() {
         var d = new Date()
         function p(n) { return (n < 10 ? "0" : "") + n }
@@ -866,7 +871,7 @@ A 800
             // the file is a fixed 8 KB (a PUT rewrites it in place): newest lines that fit, padded
             var l = _lagLines.slice(0), s = ""
             while (true) {
-                s = "gauges v0.17 lag meter: stalls of 150 ms or more, screen changes, time to show\n"
+                s = "gauges v0.17.1 lag meter: stalls of 150 ms or more and menu changes\n"
                     + l.join("\n") + "\n"
                 if (s.length <= 8190 || l.length === 0) break
                 l.shift()

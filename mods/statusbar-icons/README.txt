@@ -1,4 +1,6 @@
-statusbar-icons-10p v1.8 - Status Bar Icons for the 10" portrait SYNC 3
+statusbar-icons-10p v1.8.1 - Status Bar Icons for the 10" portrait SYNC 3
+
+v1.8.1: clock file = Gauges v0.17.1 (Wi-Fi join fix). Mod Manager status v7.1.1.
 
 v1.8: clock file = Gauges v0.17 (lag meter, quiet after screen changes, one timer). Mod Manager status v7.1.
 

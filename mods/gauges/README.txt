@@ -1,4 +1,11 @@
-gauges-10p v0.17 - Gauges for the 10" portrait SYNC 3
+gauges-10p v0.17.1 - Gauges for the 10" portrait SYNC 3
+
+v0.17.1: Wi-Fi: a saved STGauge is now joined the way Ford's own Connect button does it (the
+2026-12-18 truck log showed three joins doing nothing); SYNC saying "connecting" is waited out
+for 30 s at most; a second search-and-join round a minute after giving up. Gauge Dash: the
+volume and climate-temperature popups no longer push the full-screen dash aside, it shows its
+own short readout instead; in day mode the page and dials draw light. Lag meter lists menus
+by name. Mod Manager status v7.1.1.
 
 v0.17: lag work. A lag meter writes /fs/rwdata/gauge/lag.txt: every stall of 150 ms or more,
 every screen change, and how long the new screen took to show ("lagMeter": false turns it off).
