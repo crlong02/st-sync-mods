@@ -414,7 +414,10 @@ static void perfStore(const PerfRun& r) {
 static void perfClear() { perfN = 0; perfSave(); }
 
 // Tag runs with something from the main sketch (tune name or CVN). Up to 16 characters.
-static void perfSetTag(const char* t) { strncpy(perf.tag, t ? t : "", sizeof(perf.tag) - 1); perf.tag[sizeof(perf.tag) - 1] = 0; }
+static void perfSetTag(const char* t) {
+  strncpy(perf.tag, t ? t : "", sizeof(perf.tag) - 1); perf.tag[sizeof(perf.tag) - 1] = 0;
+  for (char* c = perf.tag; *c; c++) if (*c == '"' || *c == '\\' || *c < 0x20) *c = '_';   // safe inside JSON
+}
 
 static void gpsBegin() {
   GPSU.setRxBufferSize(4096);

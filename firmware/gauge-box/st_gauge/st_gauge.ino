@@ -1,7 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 crlong02 and contributors. See LICENSE.
 /*
- * ST Gauge Box - firmware v0.7.7 (ESP32-CAN-X2 Rev D)
+ * ST Gauge Box - firmware v0.8 (ESP32-CAN-X2 Rev D)
+ * v0.8: GPS performance timer (gps_perf.h). u-blox M10 GPS on UART1 (GPS TX ->
+ *       GPIO38 / SV1-15, GPS RX -> GPIO39 / SV1-16, 3.3 V, GND), 10 Hz Doppler
+ *       speed. Auto-arms when stopped with a good fix; times 0-30, 0-60, 60-130,
+ *       1/8 and 1/4 mile ET + trap, with and without 1 ft rollout. Last 10 runs
+ *       kept in flash (NVS "stperf"), each tagged with the PCM calibration ID
+ *       (or CVN) from v0.7.7. New: /perf (all runs, ?clear=1 to wipe), "gps"
+ *       and "perf" in /data.json, GPS row and run list on the web page.
+ *       SYNC can ask for gps_mph, accel_g, perf_state, perf_t, last_060,
+ *       last_qm, last_trap by naming them in ?sel= (only named keys are sent).
  * v0.7.7: tune ID. When the PCM starts answering (each start), the box first
  *       reads Mode 09 from it once: which info it supports (09 00), then VIN
  *       (09 02), calibration ID (09 04) and CVN (09 06), up to 3 tries each,
@@ -87,6 +96,7 @@
 #include "esp_wifi.h"
 #include "esp_idf_version.h"                       // v0.7.5: ESP_IDF_VERSION for the drop reason
 #include <Preferences.h>                            // v0.7.6: remembered devices in flash (NVS)
+#include "gps_perf.h"                               // v0.8: GPS performance timer
 
 static const char* AP_SSID = "STGauge";
 // Wi-Fi password lives in secrets.h (not in git). Copy secrets.example.h to
@@ -805,7 +815,7 @@ static String num(float v, int d) { return isnan(v) ? String("null") : String(v,
 static float fuelC = NAN;
 static uint32_t fuelAtMs = 0;
 
-String jsonData(bool slim = false) {
+String jsonData(bool slim = false, const String& sel = String()) {
   noInterrupts();
   uint32_t p = periodUs, lo = lowUs, hi = highUs, age = millis() - lastEdgeMs, edges = edgeCount;
   interrupts();
@@ -832,7 +842,7 @@ String jsonData(bool slim = false) {
   if (mapFresh && !isnan(baroKpa)) boostPsi = (mapKpa - baroKpa) * 0.145038f;
 
   String j;
-  j.reserve(1800);                                  // v0.7.1: one allocation, less heap churn
+  j.reserve(3200);                                  // v0.7.1: one allocation, less heap churn (v0.8: + GPS)
   j += "{";
   // SYNC status-bar fields
   j += "\"seq\":" + String(seq);
@@ -846,6 +856,7 @@ String jsonData(bool slim = false) {
   if (!isnan(tftC) && now - tftAtMs < 5000) j += ",\"tft_c\":" + String(tftC, 0);
   if (!isnan(battV) && now - battAtMs < 5000) j += ",\"batt_v\":" + String(battV, 1);
   if (!isnan(iat68s2) && now - iat68AtMs < 5000) j += ",\"iat2_c\":" + String(iat68s2, 0);
+  j += gpsSlimJson(sel);                            // v0.8: GPS keys SYNC named in ?sel=
   if (slim) return j + "}";                         // v0.7.3: SYNC only needs the values above
   // Detail
   j += ",\"uptime_s\":" + String(now / 1000);
@@ -904,6 +915,7 @@ String jsonData(bool slim = false) {
        ",\"other_frames\":" + String(otherFrames) +
        ",\"tx_err\":" + String(s.tx_error_counter) + ",\"rx_err\":" + String(s.rx_error_counter) +
        ",\"bus_err\":" + String(s.bus_error_count) + "}";
+  j += gpsDetailJson();                             // v0.8
   j += "}";
   return j;
 }
@@ -987,7 +999,7 @@ void handleWatchStart() {
 const char PAGE[] PROGMEM = R"HTML(<!doctype html><html><head><meta name=viewport content="width=device-width,initial-scale=1">
 <title>ST Gauge</title><style>body{font-family:sans-serif;background:#111;color:#eee;margin:16px}
 .row{display:flex;gap:24px;flex-wrap:wrap}.big{font-size:52px;font-weight:700}.mid{font-size:28px;font-weight:700}.lbl{color:#999}
-pre{background:#222;padding:8px;white-space:pre-wrap;font-size:12px}</style></head><body>
+pre{background:#222;padding:8px;white-space:pre-wrap;font-size:12px}td{padding:2px 8px;border-bottom:1px solid #333}</style></head><body>
 <div class=row><div><div class=lbl>Boost</div><div class=big id=b>--</div></div>
 <div><div class=lbl>Ethanol</div><div class=big id=e>--</div></div>
 <div><div class=lbl>RPM</div><div class=big id=r>--</div></div></div>
@@ -998,6 +1010,11 @@ pre{background:#222;padding:8px;white-space:pre-wrap;font-size:12px}</style></he
 <div><div class=lbl>Battery</div><div class=mid id=v>--</div></div>
 <div><div class=lbl>Boost before throttle / requested</div><div class=mid id=q>--</div></div></div>
 <div class=lbl>PCM</div><div id=p>--</div>
+<div class=row><div><div class=lbl>GPS speed</div><div class=big id=gs>--</div></div>
+<div><div class=lbl>Timer</div><div class=big id=pt>--</div></div>
+<div><div class=lbl>Last 0-60 / 1/4 mile (1 ft rollout)</div><div class=mid id=pl>--</div></div></div>
+<div class=lbl>GPS</div><div id=gq>--</div>
+<div class=lbl>Runs (<a style="color:#8cf" href=/perf>/perf</a> &middot; <a style="color:#8cf" href="#" onclick="if(confirm('Clear all saved runs?'))fetch('/perf?clear=1').then(r);return false">clear</a>)</div><div id=runs style="font-size:13px">--</div>
 <div class=lbl>CAN</div><div id=c>--</div>
 <div class=lbl>Link</div><div id=l>--</div><pre id=raw></pre>
 <script>async function u(){try{const d=await (await fetch('/data.json')).json();
@@ -1015,7 +1032,17 @@ document.getElementById('q').textContent=P(d.obd.tcbp_psi)+' / '+P(d.obd.boost_r
 const m=d.pcm_id||{};document.getElementById('p').textContent=m.state!=='done'?(m.state||'--'):('VIN '+(m.vin||'?')+' - calibration '+(m.cal_ids&&m.cal_ids.length?m.cal_ids.join(', '):'?')+' - CVN '+(m.cvns&&m.cvns.length?m.cvns.join(', '):'?'));
 document.getElementById('c').textContent=(d.obd.pcm_alive?'PCM answering':'PCM not answering')+' - '+d.can.replies+' replies, '+d.can.timeouts+' timeouts, '+d.can.bus_err+' bus errors';
 const s=d.sys||{};document.getElementById('l').textContent='SYNC last asked '+(s.sync_ago_s===null?'never':s.sync_ago_s+' s ago')+' ('+s.sync_reqs+' requests) - '+s.stations+' Wi-Fi devices - data '+(s.seq_age_s===null?'none':s.seq_age_s+' s old')+' - heap '+s.heap+' (min '+s.min_heap+') - reset '+s.reset+' - up '+d.uptime_s+' s - SYNC longest gap '+s.sync_gap_max_s+' s, slow '+s.sync_slow+', slowest reply '+s.reply_ms_max+' ms - Wi-Fi joins '+s.wifi_joins+', drops '+s.wifi_drops+(s.wifi_log&&s.wifi_log.length?' ('+s.wifi_log.slice().reverse().join(', ')+')':'')+' - connected now: '+(s.wifi_now&&s.wifi_now.length?s.wifi_now.join(', '):'none')+' - AP up at '+s.ap_up_s+' s - searching: '+(s.wifi_probes&&s.wifi_probes.length?s.wifi_probes.join(', '):'none')+' - known (*): '+(s.wifi_known&&s.wifi_known.length?s.wifi_known.join(', '):'none');
-document.getElementById('raw').textContent=JSON.stringify(d,null,1);}catch(e){}}setInterval(u,250);u();</script></body></html>)HTML";
+const g=d.gps||{},pf=d.perf||{},L=pf.last,X=(v,n)=>v===null||v===undefined?'--':v.toFixed(n);
+document.getElementById('gs').textContent=g.fresh&&g.mph!==undefined?g.mph.toFixed(1)+' mph':'--';
+document.getElementById('pt').textContent={running:X(pf.t,2)+' s',ready:'READY',waiting:'waiting',no_gps:'no GPS',done:'done'}[pf.state]||'--';
+document.getElementById('pl').textContent=L?X(L.t0_60_ro,2)+' s / '+X(L.quarter_ro,2)+' s @ '+X(L.quarter_trap,1)+' mph':'--';
+document.getElementById('gq').textContent=(g.pvt?('fix '+g.fix+', '+g.sv+' sats, speed \u00b1'+X(g.sacc,2)+' m/s, '+X(g.hz,1)+' Hz, '):'no data - ')+(g.m10?'u-blox M10 ('+g.sw+')':(g.hw?'module '+g.hw+' (not M10?)':'module not answering'))+(g.bad_ck?', '+g.bad_ck+' bad frames':'');
+document.getElementById('raw').textContent=JSON.stringify(d,null,1);}catch(e){}}setInterval(u,250);u();
+async function r(){try{const d=await (await fetch('/perf')).json(),X=(v,n)=>v===null||v===undefined?'--':v.toFixed(n);
+let h='<table style="border-collapse:collapse"><tr style="color:#999"><td>When</td><td>0-60</td><td>0-60 ro</td><td>60-130</td><td>1/8 ro</td><td>1/4 ro @ trap</td><td>Peak g</td><td>Slope</td><td>Tune</td><td>GPS</td></tr>';
+for(const x of d.runs){const w=x.utc?new Date(x.utc*1000).toLocaleString([], {month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):'?';
+h+='<tr><td>'+w+'</td><td>'+X(x.t0_60,2)+'</td><td>'+X(x.t0_60_ro,2)+'</td><td>'+X(x.t60_130,2)+'</td><td>'+X(x.eighth_ro,2)+'</td><td>'+X(x.quarter_ro,2)+' @ '+X(x.quarter_trap,1)+'</td><td>'+X(x.peak_g,2)+'</td><td>'+X(x.slope_pct,1)+'%</td><td>'+(x.tag||'')+'</td><td>'+(x.ok?'good':'check')+' ('+x.min_sv+' sats)</td></tr>';}
+document.getElementById('runs').innerHTML=d.runs.length?h+'</table>':'none yet';}catch(e){}}setInterval(r,3000);r();</script></body></html>)HTML";
 
 void setup() {
   Serial.begin(115200);
@@ -1055,7 +1082,7 @@ void setup() {
     }
     server.sendHeader("Access-Control-Allow-Origin", "*");
     server.sendHeader("Cache-Control", "no-store");
-    server.send(200, "application/json", jsonData(fromSync));
+    server.send(200, "application/json", jsonData(fromSync, fromSync ? server.arg("sel") : String()));
     uint32_t took = millis() - t0;
     if (took > replyMsMax) replyMsMax = took;
   });
@@ -1063,6 +1090,12 @@ void setup() {
     if (server.hasArg("again")) m9Reset();
     server.sendHeader("Cache-Control", "no-store");
     server.send(200, "application/json", m9Json());
+  });
+  server.on("/perf", []() {                          // v0.8: stored runs, newest first
+    if (server.hasArg("clear")) perfClear();
+    server.sendHeader("Access-Control-Allow-Origin", "*");
+    server.sendHeader("Cache-Control", "no-store");
+    server.send(200, "application/json", perfListJson());
   });
   server.on("/scan", handleScanStart);
   server.on("/watch", handleWatchStart);
@@ -1076,8 +1109,9 @@ void setup() {
   });
   server.begin();
 
+  gpsBegin();                                        // v0.8
   canOk = startCan();
-  Serial.printf("STGauge v0.7.7 up: http://%s/  CAN %s\n", WiFi.softAPIP().toString().c_str(),
+  Serial.printf("STGauge v0.8 up: http://%s/  CAN %s\n", WiFi.softAPIP().toString().c_str(),
                 canOk ? "OK (normal mode, polling PCM 0x7E0)" : "FAILED");
 }
 
@@ -1085,6 +1119,16 @@ void loop() {
   static uint32_t lastBlink = 0, lastPrint = 0;
   server.handleClient();
   if (canOk) pollCan();
+  gpsLoop();                                         // v0.8: never blocks
+  // v0.8: tag GPS runs with the tune (first calibration ID, else CVN) once Mode 09 is read
+  static uint32_t taggedAt = 0;
+  if (m9DoneMs && m9DoneMs != taggedAt) {
+    taggedAt = m9DoneMs;
+    char t[17] = "";
+    if (m9CalN) strncpy(t, m9Cal[0], 16);
+    else if (m9CvnN) snprintf(t, sizeof(t), "CVN %08lX", (unsigned long)m9Cvn[0]);
+    perfSetTag(t);
+  }
   uint32_t blinkMs = (lastReplyMs && millis() - lastReplyMs < 3000) ? 100 : 500;  // fast blink = PCM answering
   if (millis() - lastBlink > blinkMs) { lastBlink = millis(); digitalWrite(LED_PIN, !digitalRead(LED_PIN)); }
   // v0.7.3: only when a computer has the USB serial port open; otherwise skip (no stall)
