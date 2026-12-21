@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 crlong02 and contributors. See LICENSE.
 /*
- * ST Gauge Box - firmware v0.8 (ESP32-CAN-X2 Rev D)
- * v0.8: GPS performance timer (gps_perf.h). u-blox M10 GPS on UART1 (GPS TX ->
- *       GPIO38 / SV1-15, GPS RX -> GPIO39 / SV1-16, 3.3 V, GND), 10 Hz Doppler
- *       speed. Auto-arms when stopped with a good fix; times 0-30, 0-60, 60-130,
- *       1/8 and 1/4 mile ET + trap, with and without 1 ft rollout. Last 10 runs
- *       kept in flash (NVS "stperf"). New: /perf (all runs, ?clear=1 to wipe),
- *       "gps" and "perf" in /data.json, GPS row and run list on the web page.
- *       SYNC can ask for gps_mph, accel_g, perf_state, perf_t, last_060,
- *       last_qm, last_trap by naming them in ?sel= (only named keys are sent).
+ * ST Gauge Box - firmware v0.7.7 (ESP32-CAN-X2 Rev D)
+ * v0.7.7: tune ID. When the PCM starts answering (each start), the box first
+ *       reads Mode 09 from it once: which info it supports (09 00), then VIN
+ *       (09 02), calibration ID (09 04) and CVN (09 06), up to 3 tries each,
+ *       alternating with normal polling (gauges keep updating). A new start =
+ *       the PCM answers again after 10 s or more of silence. Shown on the web page ("PCM" line) and in
+ *       /data.json under "pcm_id" with the raw replies and any refusal code.
+ *       /pcmid?again=1 reads them again. Not sent to SYNC. ISO-TP receive
+ *       buffer 64 -> 128 bytes (several calibration IDs need more than 64).
  * v0.7.6: Wi-Fi diagnostics, nothing else changed. The box remembers devices
  *       that joined STGauge before (SYNC, your phone; up to 6, kept in flash
  *       across power cycles) and always keeps them in sys.wifi_probes, marked
@@ -87,7 +87,6 @@
 #include "esp_wifi.h"
 #include "esp_idf_version.h"                       // v0.7.5: ESP_IDF_VERSION for the drop reason
 #include <Preferences.h>                            // v0.7.6: remembered devices in flash (NVS)
-#include "gps_perf.h"                               // v0.8: GPS performance timer
 
 static const char* AP_SSID = "STGauge";
 // Wi-Fi password lives in secrets.h (not in git). Copy secrets.example.h to
@@ -136,6 +135,7 @@ static const uint8_t pollOrder[] = { 0x0B, 0x0C, 0x0B, 0x0C, 0x0B, 0x0C, 0x33, 0
 #define SLOT_SUP  0xFD
 #define SLOT_TCBP 0xFB          // Mode 22 0307: throttle-inlet boost, raw/64 kPa abs
 #define SLOT_TDSD 0xFA          // Mode 22 0466: requested boost, raw/128 kPa abs
+#define SLOT_M09  0xF9          // v0.7.7: Mode 09 vehicle information (tune ID)
 static const int POLL_N = sizeof(pollOrder);
 
 static bool canOk = false;
@@ -341,7 +341,7 @@ static uint32_t watchStartMs = 0;
 static float wMapMin = NAN, wMapMax = NAN, wRpmMax = NAN;
 
 // ---- ISO-TP receive (multi-frame replies) ----
-static uint8_t tpBuf[64];
+static uint8_t tpBuf[128];                          // v0.7.7: was 64 (Mode 09 04 can be long)
 static int tpLen = 0, tpGot = 0;
 static uint32_t tpId = 0;
 static uint8_t tpNextSn = 0;
@@ -369,6 +369,105 @@ void tftFail(uint8_t nrc) {
     tftIdx++;
     if (tftIdx >= 2) tftGaveUpMs = millis();
   }
+}
+
+// ---------------- v0.7.7: Mode 09 tune ID ----------------
+// Steps: 0x00 (supported), 0x02 VIN, 0x04 calibration ID, 0x06 CVN. Each step
+// ends as "ok", "no" (not in the 09 00 list), "neg XX" (PCM refused) or "timeout".
+static const uint8_t m9Pids[4] = { 0x00, 0x02, 0x04, 0x06 };
+static int m9Step = 0;               // next step; 4 = finished
+static int m9Tries = 0;
+static uint32_t m9Sup = 0;           // 09 00 bitmask (bit 31 = PID 01)
+static bool m9SupOk = false;
+static char m9Vin[18] = "";
+static char m9Cal[4][17];            // up to 4 calibration IDs
+static uint8_t m9CalN = 0;
+static uint32_t m9Cvn[4];
+static uint8_t m9CvnN = 0;
+static String m9Res[4];              // result per step
+static String m9Raw[4];              // reply bytes as hex (after 49 PID)
+static uint32_t m9DoneMs = 0;
+static uint32_t m9QuietMs = 0;       // when the PCM went quiet (0 = answering)
+static bool m9Turn = false;
+static void m9Reset() {
+  m9Step = 0; m9Tries = 0; m9Sup = 0; m9SupOk = false; m9Vin[0] = 0; m9CalN = 0; m9CvnN = 0; m9DoneMs = 0;
+  for (int i = 0; i < 4; i++) { m9Res[i] = ""; m9Raw[i] = ""; }
+}
+static bool m9Supported(uint8_t pid) { return pid == 0 || !m9SupOk || (m9Sup & (0x80000000UL >> (pid - 1))); }   // 09 00 failed: try anyway
+static String m9Hex(const uint8_t* d, int n) {
+  String s; char b[3];
+  for (int i = 0; i < n; i++) { snprintf(b, sizeof(b), "%02X", d[i]); s += b; }
+  return s;
+}
+static void m9Text(char* out, const uint8_t* d, int n) {   // printable ASCII, trailing 00/spaces dropped
+  int k = 0;
+  for (int i = 0; i < n; i++) out[k++] = (d[i] >= 0x20 && d[i] < 0x7F) ? (char)d[i] : (d[i] == 0 ? ' ' : '.');
+  while (k > 0 && out[k - 1] == ' ') k--;
+  out[k] = 0;
+}
+static void m9Next(const char* res) {
+  m9Res[m9Step] = res;
+  m9Step++; m9Tries = 0;
+  while (m9Step < 4 && !m9Supported(m9Pids[m9Step])) { m9Res[m9Step] = "no"; m9Step++; }
+  if (m9Step >= 4) m9DoneMs = millis();
+}
+static void m9Reply(const uint8_t* p, int n) {             // p[0] = 0x49, p[1] = PID
+  if (m9Step >= 4 || p[1] != m9Pids[m9Step]) return;
+  const uint8_t* d = p + 2; int dn = n - 2;
+  m9Raw[m9Step] = m9Hex(d, dn);
+  switch (p[1]) {
+    case 0x00:
+      if (dn >= 4) { m9Sup = ((uint32_t)d[0] << 24) | ((uint32_t)d[1] << 16) | ((uint32_t)d[2] << 8) | d[3]; m9SupOk = true; }
+      break;
+    case 0x02: {                                           // 01 + 17 chars (count byte on CAN)
+      const uint8_t* v = dn >= 18 ? d + dn - 17 : d;
+      m9Text(m9Vin, v, dn >= 17 ? 17 : dn);
+      break;
+    }
+    case 0x04: {                                           // N + 16 bytes each
+      int cnt = dn > 0 ? d[0] : 0;
+      m9CalN = 0;
+      for (int i = 0; i < cnt && m9CalN < 4 && 1 + 16 * (i + 1) <= dn; i++) m9Text(m9Cal[m9CalN++], d + 1 + 16 * i, 16);
+      break;
+    }
+    case 0x06: {                                           // N + 4 bytes each
+      int cnt = dn > 0 ? d[0] : 0;
+      m9CvnN = 0;
+      for (int i = 0; i < cnt && m9CvnN < 4 && 1 + 4 * (i + 1) <= dn; i++) {
+        const uint8_t* c = d + 1 + 4 * i;
+        m9Cvn[m9CvnN++] = ((uint32_t)c[0] << 24) | ((uint32_t)c[1] << 16) | ((uint32_t)c[2] << 8) | c[3];
+      }
+      break;
+    }
+  }
+  m9Next("ok");
+}
+void sendM09() {
+  twai_message_t m = {};
+  m.identifier = PCM_REQ_ID;
+  m.data_length_code = 8;
+  m.data[0] = 0x02; m.data[1] = 0x09; m.data[2] = m9Pids[m9Step];
+  m9Tries++;
+  if (twai_transmit(&m, pdMS_TO_TICKS(5)) == ESP_OK) {
+    txCount++; waiting = true; waitingPid = SLOT_M09; reqSentMs = lastReqMs = millis();
+  } else { txFails++; lastReqMs = millis(); }
+}
+static String m9Json() {
+  String j = "{\"state\":\"" + String(m9Step >= 4 ? "done" : (m9Step == 0 && m9Tries == 0 ? "waiting for PCM" : "reading")) + "\"";
+  j += ",\"vin\":" + (m9Vin[0] ? "\"" + String(m9Vin) + "\"" : String("null"));
+  j += ",\"cal_ids\":[";
+  for (int i = 0; i < m9CalN; i++) j += String(i ? "," : "") + "\"" + String(m9Cal[i]) + "\"";
+  j += "],\"cvns\":[";
+  for (int i = 0; i < m9CvnN; i++) { char b[12]; snprintf(b, sizeof(b), "%s\"%08lX\"", i ? "," : "", (unsigned long)m9Cvn[i]); j += b; }
+  j += "]";
+  if (m9SupOk) { char b[12]; snprintf(b, sizeof(b), "\"%08lX\"", (unsigned long)m9Sup); j += ",\"sup_09\":" + String(b); }
+  j += ",\"steps\":{";
+  for (int i = 0; i < 4; i++) {
+    char k[6]; snprintf(k, sizeof(k), "%02X", m9Pids[i]);
+    j += String(i ? "," : "") + "\"" + k + "\":\"" + (m9Res[i].length() ? m9Res[i] : String("-")) +
+         (m9Raw[i].length() ? " " + m9Raw[i] : String("")) + "\"";
+  }
+  return j + "}}";
 }
 
 bool startCan() {
@@ -539,10 +638,23 @@ void handlePayload(uint32_t id, const uint8_t* p, int n) {
     return;
   }
 
+  // ---- v0.7.7: Mode 09 positive reply: 49 PID data...
+  if (p[0] == 0x49 && n >= 2) {
+    rxReplies++; lastReplyMs = now;
+    if (waitingPid == SLOT_M09) { m9Reply(p, n); waiting = false; }
+    return;
+  }
+
   // ---- Negative reply: 7F <service> <code>
   if (p[0] == 0x7F && n >= 3) {
     lastReplyMs = now;
     if (p[2] == 0x78) { reqSentMs = now; return; }   // "still working": wait longer
+    if (p[1] == 0x09 && waitingPid == SLOT_M09) {       // v0.7.7: PCM refused this Mode 09 item
+      char b[8]; snprintf(b, sizeof(b), "neg %02X", p[2]);
+      waiting = false;
+      if (m9Step < 4) m9Next(b);
+      return;
+    }
     if (p[1] == 0x22) {
       if (waitingPid == SLOT_TFT) { waiting = false; tftFail(p[2]); }
       else if (waitingPid == SLOT_SCAN) { waiting = false; scanNeg++; }
@@ -646,12 +758,13 @@ void pollCan() {
   uint32_t now = millis();
   uint32_t limit = (waitingPid == SLOT_TFT || waitingPid == SLOT_SCAN || waitingPid == SLOT_SUP ||
                     waitingPid == SLOT_WATCH || waitingPid == SLOT_TCBP || waitingPid == SLOT_TDSD ||
-                    waitingPid == 0x68) ? 150u : 60u;
+                    waitingPid == 0x68) ? 150u : (waitingPid == SLOT_M09 ? 300u : 60u);
   if (waiting && now - reqSentMs > limit) {
     waiting = false; timeouts++;
     if (waitingPid == SLOT_TFT) tftFail(0);
     else if (waitingPid == SLOT_SCAN) scanTo++;
     else if (waitingPid == SLOT_SUP && ++supTries >= 3) supDone = true;
+    else if (waitingPid == SLOT_M09 && m9Step < 4 && m9Tries >= 3) m9Next("timeout");
     tpLen = 0;                                      // drop any half-received reply
   }
   if (waiting) return;
@@ -661,6 +774,12 @@ void pollCan() {
   uint32_t gap = pcmAlive ? 40 : 2000;   // v0.2.1: ~20 requests/s (v0.2 ran ~95/s)
   if (now - lastReqMs < gap) return;
 
+  // v0.7.7: a new start = the PCM answers again after 10 s+ of silence (key off); read the tune ID
+  // again then. Tune requests alternate with normal polling, so the gauges keep updating and a PCM
+  // that ignores Mode 09 can't make the box think it went quiet.
+  if (!pcmAlive) { if (!m9QuietMs) m9QuietMs = lastReplyMs ? lastReplyMs : 1; }   // silence starts at its last answer
+  else { if (m9QuietMs && now - m9QuietMs > 10000) m9Reset(); m9QuietMs = 0; }
+  if (pcmAlive && m9Step < 4) { m9Turn = !m9Turn; if (m9Turn) { sendM09(); return; } }
   if (pcmAlive && !supDone) { sendSup(); return; }
   if (pcmAlive && (scanActive || watchActive)) {
     scanTurn = !scanTurn;
@@ -686,7 +805,7 @@ static String num(float v, int d) { return isnan(v) ? String("null") : String(v,
 static float fuelC = NAN;
 static uint32_t fuelAtMs = 0;
 
-String jsonData(bool slim = false, const String& sel = String()) {
+String jsonData(bool slim = false) {
   noInterrupts();
   uint32_t p = periodUs, lo = lowUs, hi = highUs, age = millis() - lastEdgeMs, edges = edgeCount;
   interrupts();
@@ -713,7 +832,7 @@ String jsonData(bool slim = false, const String& sel = String()) {
   if (mapFresh && !isnan(baroKpa)) boostPsi = (mapKpa - baroKpa) * 0.145038f;
 
   String j;
-  j.reserve(3200);                                  // v0.7.1: one allocation, less heap churn (v0.8: + GPS)
+  j.reserve(1800);                                  // v0.7.1: one allocation, less heap churn
   j += "{";
   // SYNC status-bar fields
   j += "\"seq\":" + String(seq);
@@ -727,7 +846,6 @@ String jsonData(bool slim = false, const String& sel = String()) {
   if (!isnan(tftC) && now - tftAtMs < 5000) j += ",\"tft_c\":" + String(tftC, 0);
   if (!isnan(battV) && now - battAtMs < 5000) j += ",\"batt_v\":" + String(battV, 1);
   if (!isnan(iat68s2) && now - iat68AtMs < 5000) j += ",\"iat2_c\":" + String(iat68s2, 0);
-  j += gpsSlimJson(sel);                            // v0.8: GPS keys SYNC named in ?sel=
   if (slim) return j + "}";                         // v0.7.3: SYNC only needs the values above
   // Detail
   j += ",\"uptime_s\":" + String(now / 1000);
@@ -756,6 +874,7 @@ String jsonData(bool slim = false, const String& sel = String()) {
        ",\"tcbp_psi\":" + num((!isnan(tcbpKpa) && !isnan(baroKpa) && now - tcbpAtMs < 5000) ? (tcbpKpa - baroKpa) * 0.145038f : NAN, 1) +
        ",\"boost_req_kpa\":" + num((!isnan(tdsdKpa) && now - tdsdAtMs < 5000) ? tdsdKpa : NAN, 1) +
        ",\"boost_req_psi\":" + num((!isnan(tdsdKpa) && !isnan(baroKpa) && now - tdsdAtMs < 5000) ? (tdsdKpa - baroKpa) * 0.145038f : NAN, 1) + "}";
+  j += ",\"pcm_id\":" + m9Json();                  // v0.7.7
   // Mode 01 PIDs the PCM says it supports
   j += ",\"supported_01\":";
   if (!supDone) j += "\"discovering\"";
@@ -785,7 +904,6 @@ String jsonData(bool slim = false, const String& sel = String()) {
        ",\"other_frames\":" + String(otherFrames) +
        ",\"tx_err\":" + String(s.tx_error_counter) + ",\"rx_err\":" + String(s.rx_error_counter) +
        ",\"bus_err\":" + String(s.bus_error_count) + "}";
-  j += gpsDetailJson();                             // v0.8
   j += "}";
   return j;
 }
@@ -869,7 +987,7 @@ void handleWatchStart() {
 const char PAGE[] PROGMEM = R"HTML(<!doctype html><html><head><meta name=viewport content="width=device-width,initial-scale=1">
 <title>ST Gauge</title><style>body{font-family:sans-serif;background:#111;color:#eee;margin:16px}
 .row{display:flex;gap:24px;flex-wrap:wrap}.big{font-size:52px;font-weight:700}.mid{font-size:28px;font-weight:700}.lbl{color:#999}
-pre{background:#222;padding:8px;white-space:pre-wrap;font-size:12px}td{padding:2px 8px;border-bottom:1px solid #333}</style></head><body>
+pre{background:#222;padding:8px;white-space:pre-wrap;font-size:12px}</style></head><body>
 <div class=row><div><div class=lbl>Boost</div><div class=big id=b>--</div></div>
 <div><div class=lbl>Ethanol</div><div class=big id=e>--</div></div>
 <div><div class=lbl>RPM</div><div class=big id=r>--</div></div></div>
@@ -879,11 +997,7 @@ pre{background:#222;padding:8px;white-space:pre-wrap;font-size:12px}td{padding:2
 <div><div class=lbl>Fuel</div><div class=mid id=f>--</div></div>
 <div><div class=lbl>Battery</div><div class=mid id=v>--</div></div>
 <div><div class=lbl>Boost before throttle / requested</div><div class=mid id=q>--</div></div></div>
-<div class=row><div><div class=lbl>GPS speed</div><div class=big id=gs>--</div></div>
-<div><div class=lbl>Timer</div><div class=big id=pt>--</div></div>
-<div><div class=lbl>Last 0-60 / 1/4 mile (1 ft rollout)</div><div class=mid id=pl>--</div></div></div>
-<div class=lbl>GPS</div><div id=gq>--</div>
-<div class=lbl>Runs (<a style="color:#8cf" href=/perf>/perf</a> &middot; <a style="color:#8cf" href="#" onclick="if(confirm('Clear all saved runs?'))fetch('/perf?clear=1').then(r);return false">clear</a>)</div><div id=runs style="font-size:13px">--</div>
+<div class=lbl>PCM</div><div id=p>--</div>
 <div class=lbl>CAN</div><div id=c>--</div>
 <div class=lbl>Link</div><div id=l>--</div><pre id=raw></pre>
 <script>async function u(){try{const d=await (await fetch('/data.json')).json();
@@ -898,19 +1012,10 @@ document.getElementById('k').textContent=F(d.obd.ect_c);
 document.getElementById('f').textContent=F(d.fuel_c);
 document.getElementById('v').textContent=d.obd.batt_v===null?'--':d.obd.batt_v.toFixed(1)+' V';
 document.getElementById('q').textContent=P(d.obd.tcbp_psi)+' / '+P(d.obd.boost_req_psi)+' psi';
+const m=d.pcm_id||{};document.getElementById('p').textContent=m.state!=='done'?(m.state||'--'):('VIN '+(m.vin||'?')+' - calibration '+(m.cal_ids&&m.cal_ids.length?m.cal_ids.join(', '):'?')+' - CVN '+(m.cvns&&m.cvns.length?m.cvns.join(', '):'?'));
 document.getElementById('c').textContent=(d.obd.pcm_alive?'PCM answering':'PCM not answering')+' - '+d.can.replies+' replies, '+d.can.timeouts+' timeouts, '+d.can.bus_err+' bus errors';
 const s=d.sys||{};document.getElementById('l').textContent='SYNC last asked '+(s.sync_ago_s===null?'never':s.sync_ago_s+' s ago')+' ('+s.sync_reqs+' requests) - '+s.stations+' Wi-Fi devices - data '+(s.seq_age_s===null?'none':s.seq_age_s+' s old')+' - heap '+s.heap+' (min '+s.min_heap+') - reset '+s.reset+' - up '+d.uptime_s+' s - SYNC longest gap '+s.sync_gap_max_s+' s, slow '+s.sync_slow+', slowest reply '+s.reply_ms_max+' ms - Wi-Fi joins '+s.wifi_joins+', drops '+s.wifi_drops+(s.wifi_log&&s.wifi_log.length?' ('+s.wifi_log.slice().reverse().join(', ')+')':'')+' - connected now: '+(s.wifi_now&&s.wifi_now.length?s.wifi_now.join(', '):'none')+' - AP up at '+s.ap_up_s+' s - searching: '+(s.wifi_probes&&s.wifi_probes.length?s.wifi_probes.join(', '):'none')+' - known (*): '+(s.wifi_known&&s.wifi_known.length?s.wifi_known.join(', '):'none');
-const g=d.gps||{},p=d.perf||{},L=p.last,X=(v,n)=>v===null||v===undefined?'--':v.toFixed(n);
-document.getElementById('gs').textContent=g.fresh&&g.mph!==undefined?g.mph.toFixed(1)+' mph':'--';
-document.getElementById('pt').textContent={running:X(p.t,2)+' s',ready:'READY',waiting:'waiting',no_gps:'no GPS',done:'done'}[p.state]||'--';
-document.getElementById('pl').textContent=L?X(L.t0_60_ro,2)+' s / '+X(L.quarter_ro,2)+' s @ '+X(L.quarter_trap,1)+' mph':'--';
-document.getElementById('gq').textContent=(g.pvt?('fix '+g.fix+', '+g.sv+' sats, speed \u00b1'+X(g.sacc,2)+' m/s, '+X(g.hz,1)+' Hz, ')+'':'no data - ')+(g.m10?'u-blox M10 ('+g.sw+')':(g.hw?'module '+g.hw+' (not M10?)':'module not answering'))+(g.bad_ck?', '+g.bad_ck+' bad frames':'');
-document.getElementById('raw').textContent=JSON.stringify(d,null,1);}catch(e){}}setInterval(u,250);u();
-async function r(){try{const d=await (await fetch('/perf')).json(),X=(v,n)=>v===null||v===undefined?'--':v.toFixed(n);
-let h='<table style="border-collapse:collapse"><tr style="color:#999"><td>When</td><td>0-60</td><td>0-60 ro</td><td>60-130</td><td>1/8 ro</td><td>1/4 ro @ trap</td><td>Peak g</td><td>Slope</td><td>Tag</td><td>GPS</td></tr>';
-for(const x of d.runs){const w=x.utc?new Date(x.utc*1000).toLocaleString([], {month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):'?';
-h+='<tr><td>'+w+'</td><td>'+X(x.t0_60,2)+'</td><td>'+X(x.t0_60_ro,2)+'</td><td>'+X(x.t60_130,2)+'</td><td>'+X(x.eighth_ro,2)+'</td><td>'+X(x.quarter_ro,2)+' @ '+X(x.quarter_trap,1)+'</td><td>'+X(x.peak_g,2)+'</td><td>'+X(x.slope_pct,1)+'%</td><td>'+(x.tag||'')+'</td><td>'+(x.ok?'good':'check')+' ('+x.min_sv+' sats)</td></tr>';}
-document.getElementById('runs').innerHTML=d.runs.length?h+'</table>':'none yet';}catch(e){}}setInterval(r,3000);r();</script></body></html>)HTML";
+document.getElementById('raw').textContent=JSON.stringify(d,null,1);}catch(e){}}setInterval(u,250);u();</script></body></html>)HTML";
 
 void setup() {
   Serial.begin(115200);
@@ -950,15 +1055,14 @@ void setup() {
     }
     server.sendHeader("Access-Control-Allow-Origin", "*");
     server.sendHeader("Cache-Control", "no-store");
-    server.send(200, "application/json", jsonData(fromSync, fromSync ? server.arg("sel") : String()));
+    server.send(200, "application/json", jsonData(fromSync));
     uint32_t took = millis() - t0;
     if (took > replyMsMax) replyMsMax = took;
   });
-  server.on("/perf", []() {                          // v0.8: stored runs, newest first
-    if (server.hasArg("clear")) perfClear();
-    server.sendHeader("Access-Control-Allow-Origin", "*");
+  server.on("/pcmid", []() {                         // v0.7.7: /pcmid?again=1 reads the tune ID again
+    if (server.hasArg("again")) m9Reset();
     server.sendHeader("Cache-Control", "no-store");
-    server.send(200, "application/json", perfListJson());
+    server.send(200, "application/json", m9Json());
   });
   server.on("/scan", handleScanStart);
   server.on("/watch", handleWatchStart);
@@ -972,9 +1076,8 @@ void setup() {
   });
   server.begin();
 
-  gpsBegin();                                        // v0.8
   canOk = startCan();
-  Serial.printf("STGauge v0.8 up: http://%s/  CAN %s\n", WiFi.softAPIP().toString().c_str(),
+  Serial.printf("STGauge v0.7.7 up: http://%s/  CAN %s\n", WiFi.softAPIP().toString().c_str(),
                 canOk ? "OK (normal mode, polling PCM 0x7E0)" : "FAILED");
 }
 
@@ -982,7 +1085,6 @@ void loop() {
   static uint32_t lastBlink = 0, lastPrint = 0;
   server.handleClient();
   if (canOk) pollCan();
-  gpsLoop();                                         // v0.8: never blocks
   uint32_t blinkMs = (lastReplyMs && millis() - lastReplyMs < 3000) ? 100 : 500;  // fast blink = PCM answering
   if (millis() - lastBlink > blinkMs) { lastBlink = millis(); digitalWrite(LED_PIN, !digitalRead(LED_PIN)); }
   // v0.7.3: only when a computer has the USB serial port open; otherwise skip (no stall)
